@@ -25,6 +25,9 @@ use tauri::{AppHandle, Emitter};
 
 const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(25);
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+// Local writing models may need to load and read the shared English rules.
+// Keep the legacy cleanup deadline unchanged; the opt-in trial is bounded too.
+const PROFILE_CLEANUP_TIMEOUT: Duration = Duration::from_secs(30);
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 static APPLE_CLEANUP_SLOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
@@ -396,7 +399,12 @@ pub(crate) async fn process_transcription_output(
             None
         }
     };
-    let mut result = finish_cleanup(transcription, cleanup, CLEANUP_TIMEOUT).await;
+    let deadline = if settings.writing_profile.enabled {
+        PROFILE_CLEANUP_TIMEOUT
+    } else {
+        CLEANUP_TIMEOUT
+    };
+    let mut result = finish_cleanup(transcription, cleanup, deadline).await;
     if settings.writing_profile.enabled {
         return finish_profile_output(result, transcription, &settings.writing_profile);
     }
