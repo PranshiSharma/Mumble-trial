@@ -114,7 +114,9 @@ This English trial now defaults to **English** for new settings, missing languag
 
 The shared batch/live recognition run plan passes English explicitly to supported engines without requesting translation. Auto is still available for intentional multilingual use. The trial's active Nemotron model supports the explicit English selection.
 
-Enable **Formatting → Spoken email addresses** to format addresses locally. After an explicit cue such as `send an email on` or `email me on`, a split name before a written numeric account is joined: `email me on Alex smith211@example.com` becomes `email me on alexsmith211@example.com`. Generic recipient wording such as `Contact Alex smith211@example.com` and complete written addresses stay unchanged. Spoken full-name addresses also work after these cues, including digit words such as `Alex smith two one one at example dot com` and leading zeros. Address cues accept up to 12 name/digit tokens, still subject to the existing address validation. No personal address is hardcoded, and no missing domain is guessed.
+Enable **Formatting → Spoken email addresses** to format addresses locally. After an explicit cue such as `send an email on` or `email me on`, a split name before a written numeric account is joined: `email me on Alex smith211@example.com` becomes `email me on alexsmith211@example.com`. A whole standalone fragment such as `Alex smith211@example.com` also joins to `alexsmith211@example.com`. This exception requires a numeric account suffix and a short name, with no surrounding prose. Generic recipient wording such as `Contact Alex smith211@example.com`, display-name/angle-bracket addresses and complete written addresses stay unchanged. Spoken full-name addresses also work after these cues, including digit words such as `Alex smith two one one at example dot com` and leading zeros. Address cues accept up to 12 name/digit tokens, still subject to the existing address validation. The observed recognizer variant `at the` is also accepted before a complete dotted domain in an explicit email cue or a standalone address fragment. Standalone spoken names can include a bounded trailing sequence of digit words, preserving leading zeros. No personal address is hardcoded, and no missing domain is guessed. A wrongly recognized name is not guessed or silently replaced.
+
+When Spoken email addresses is enabled, deterministic email formatting runs before model cleanup. Recognized addresses then use the existing exact-address preservation checks, so the model cannot acceptably move account digits into a domain or drop digits. A standalone address bypasses the model and returns only the address, without an invented display name. A failure of protected-text validation retains the prepared transcript, which can forgo grammar cleanup.
 
 ### Punctuation, grammar and visible history
 
@@ -150,7 +152,16 @@ The profile replaces the legacy custom cleanup prompt while enabled. Turning it 
 
 ## Observed checks on 29 November 2026
 
-### Current punctuation revision
+### Current spoken-email revision
+
+- All 319 native tests passed on the final source. New regressions cover a standalone split numeric account, standalone full names followed by digit words, leading zeros, custom domains, bounded `at the` variants, unchanged recipient/display-name prose, disabled local formatting and rejection of cleanup that drops or moves account digits.
+- The preceding fresh voice test passed its brand, ordinary-word and punctuation checks but failed email formatting. One take misplaced digit words into a domain; another dropped the digits. The subsequent take recognized a first name separately from a written numeric account. These are formatting regressions, separate from an occasional misrecognized first name. Personal recordings and exact addresses remain local.
+
+- The rebuilt and installed Apple Silicon app passed code-signature verification. Replaying both saved short email recordings through the recognizer and the regular-dictation output path returned the exact intended continuous address, preserving the numeric suffix and adding no display name. The full saved paragraph retained its brands, ordinary words, punctuation and email digits. Its previously misrecognized first name remained misrecognized, as expected; this change does not guess name spelling.
+- Both short recordings were also re-transcribed in the installed native History view. Each displayed the exact intended bare address. Copying the split-account result into the native example field preserved that address exactly. The normal settings screen reopened after refreshing only the trial's stale Accessibility entry.
+- Lint, formatting, frontend build and the native suite passed. Clippy completed with warnings. Fresh microphone/paste acceptance on this email revision and Windows acceptance remain pending.
+
+### Punctuation revision
 
 - The Apple Silicon app was rebuilt, installed and code-signature verified. All 317 native tests passed; lint, formatting, frontend build, settings and keyboard checks passed. Clippy completed with the existing warnings.
 - All 56 packaged dictionary acceptance cases passed, including the new contextual `sriggy` and `Painter Tomato` cases and literal-word controls.
