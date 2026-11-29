@@ -392,6 +392,16 @@ pub(crate) async fn process_transcription_output(
         };
     }
 
+    if settings.post_process_enabled && settings.writing_profile.enabled {
+        if let Some(email) = crate::formatting::standalone_email(transcription) {
+            return ProcessedTranscription {
+                final_text: email.clone(),
+                post_processed_text: Some(email),
+                post_process_prompt: None,
+            };
+        }
+    }
+
     let cleanup = async {
         if settings.post_process_enabled {
             post_process_transcription(&settings, transcription).await

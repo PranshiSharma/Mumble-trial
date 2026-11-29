@@ -403,6 +403,19 @@ fn valid_email_parts(local: &str, domain: &str) -> bool {
             .is_some_and(|tld| tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()))
 }
 
+/// A clear standalone address can be formatted without an LLM adding prose.
+/// Keep surrounding sentences in the normal cleanup path.
+pub fn standalone_email(text: &str) -> Option<String> {
+    let formatted = format_email_addresses(text);
+    let candidate = formatted
+        .trim()
+        .trim_end_matches(|c| matches!(c, '.' | ',' | ';' | '!' | '?'));
+    let address = WRITTEN_EMAIL.find(candidate)?;
+    let (local, domain) = candidate.split_once('@')?;
+    (address.start() == 0 && address.end() == candidate.len() && valid_email_parts(local, domain))
+        .then(|| candidate.to_string())
+}
+
 /// Apply both preferences at the final-output boundary. Protect addresses from
 /// number formatting: "first@one.com" must never become "1st@1.com".
 pub fn format_transcript(text: &str, numbers: bool, emails: bool) -> String {
@@ -427,7 +440,30 @@ pub fn format_transcript(text: &str, numbers: bool, emails: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_spoken_numbers, format_transcript};
+    use super::{format_spoken_numbers, format_transcript, standalone_email};
+
+    #[test]
+    fn standalone_emails_never_gain_unspoken_prose() {
+        for input in [
+            "alex attherate example dot com",
+            "alex at the rate example dot com.",
+            "alex@example.com",
+        ] {
+            assert_eq!(standalone_email(input).as_deref(), Some("alex@example.com"));
+        }
+        assert_eq!(
+            standalone_email("one@example.com").as_deref(),
+            Some("one@example.com")
+        );
+        for input in [
+            "Email alex attherate example dot com",
+            "Send this to alex attherate example dot com",
+            "Meet me at the office",
+            "alex attherate example",
+        ] {
+            assert_eq!(standalone_email(input), None);
+        }
+    }
 
     #[test]
     fn email_formatting_supports_at_the_rate_and_custom_domains() {
