@@ -587,21 +587,14 @@ Function .onInit
 
 
   ; --- PORTABLE MODE --- Auto-detect portable mode during updates.
-  ; Preserve portable installs that use either the current magic-string marker
-  ; or the legacy empty marker created by older Handy releases. Require Data/
-  ; for the legacy empty-marker case so stale scoop side-effect files do not
-  ; accidentally opt an updater run into portable mode.
+  ; Only reuse this trial's marker. Never migrate another app's portable data.
   ${If} $PortableMode <> 1
   ${AndIf} $UpdateMode = 1
   ${AndIf} ${FileExists} "$INSTDIR\portable"
     FileOpen $1 "$INSTDIR\portable" r
     FileRead $1 $2
     FileClose $1
-    ${If} $2 == "Karen Voice Portable Mode"
-    ${OrIf} $2 == "Handy Portable Mode"
-      StrCpy $PortableMode 1
-    ${OrIf} $2 == ""
-    ${AndIf} ${FileExists} "$INSTDIR\Data"
+    ${If} $2 == "Mumble Trial Portable Mode"
       StrCpy $PortableMode 1
     ${EndIf}
   ${EndIf}
@@ -770,7 +763,7 @@ Section Install
   ${If} $PortableMode = 1
     FileOpen $0 "$INSTDIR\portable" w
     ; Compatibility marker recognized by portable.rs.
-    FileWrite $0 "Karen Voice Portable Mode"
+    FileWrite $0 "Mumble Trial Portable Mode"
     FileClose $0
     CreateDirectory "$INSTDIR\Data"
     DetailPrint "Portable mode: created marker file and Data directory."
