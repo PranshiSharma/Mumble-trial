@@ -1,6 +1,6 @@
 # Proposed English rules for Mumble
 
-Status: trial specification, not implemented. These are Mumble's proposed English style defaults. Number presentation is a style policy rather than a single universal English grammar rule.
+Status: shared trial specification and model instructions. The enabled writing profile uses these rules for regular dictation and Clean Dictation; not every example has passed runtime acceptance. These are Mumble's proposed English style defaults. Number presentation is a style policy rather than a single universal English grammar rule.
 
 The main rule is to correct the writing while preserving what the speaker means.
 
@@ -37,6 +37,8 @@ Preserve statements, questions, requests and commands. Correct a verb form witho
 If the intended tense is uncertain, preserve the closest faithful wording.
 
 ## 4. Capitalization and punctuation
+
+See the detailed [grammar and punctuation rule set](ENGLISH_GRAMMAR_PUNCTUATION.md) and its [compiled model instructions](ENGLISH_PUNCTUATION_PROMPT.txt).
 
 Capitalize sentence beginnings, the pronoun I and recognized proper names, places, languages, days, months and brands. Keep ordinary nouns lowercase. Preserve case-sensitive code and identifiers.
 
@@ -123,7 +125,7 @@ Preserve existing valid addresses, including number words in usernames and domai
 
 ## 9. Speech cleanup and spoken formatting commands
 
-Remove clear non-word fillers such as um and uh in polished dictation. Remove accidental repetitions such as "Please please send it", but preserve emphasis such as "This is very, very important".
+Remove clear non-word fillers such as um and uh in polished dictation. Preserve repetitions, including repeated requests and names, unless the speaker explicitly retracts earlier wording. A repeated phrase may be intentional; preserve emphasis such as "This is very, very important".
 
 Apply a clear explicit correction: "Send it on Monday, sorry, Tuesday" becomes "Send it on Tuesday." Preserve meaningful discourse words such as actually, well and I think unless stronger cleanup is explicitly selected.
 

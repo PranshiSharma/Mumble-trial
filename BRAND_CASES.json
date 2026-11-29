@@ -289,6 +289,54 @@
       "category": "voice-regression",
       "input": "tomato at example dot com",
       "expected": "tomato at example dot com"
+    },
+    {
+      "id": "brand-049",
+      "category": "grammar-voice-regression",
+      "input": "Order dinner from Zomato and sriggy",
+      "expected": "Order dinner from Zomato and Swiggy"
+    },
+    {
+      "id": "brand-050",
+      "category": "grammar-voice-regression",
+      "input": "Order dinner from sriggy",
+      "expected": "Order dinner from Swiggy"
+    },
+    {
+      "id": "brand-051",
+      "category": "grammar-voice-regression",
+      "input": "I met Sriggy yesterday",
+      "expected": "I met Sriggy yesterday"
+    },
+    {
+      "id": "brand-052",
+      "category": "grammar-voice-regression",
+      "input": "Create an Instagram post in Canva Painter Tomato on the Canvas then resize the canvas",
+      "expected": "Create an Instagram post in Canva paint a tomato on the Canvas then resize the canvas"
+    },
+    {
+      "id": "brand-053",
+      "category": "grammar-voice-regression",
+      "input": "Painter Tomato on the canvas",
+      "expected": "paint a tomato on the canvas"
+    },
+    {
+      "id": "brand-054",
+      "category": "grammar-voice-regression",
+      "input": "The painter Tomato signed the canvas",
+      "expected": "The painter Tomato signed the canvas"
+    },
+    {
+      "id": "brand-055",
+      "category": "grammar-voice-regression",
+      "input": "Painter Tomato is a character",
+      "expected": "Painter Tomato is a character"
+    },
+    {
+      "id": "brand-056",
+      "category": "grammar-voice-regression",
+      "input": "sriggy@example.com",
+      "expected": "sriggy@example.com"
     }
   ]
 }
