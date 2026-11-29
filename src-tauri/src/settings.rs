@@ -584,7 +584,7 @@ fn default_whats_new_last_seen_version() -> String {
 }
 
 fn default_selected_language() -> String {
-    "auto".to_string()
+    "en".to_string()
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -979,7 +979,7 @@ pub fn get_default_settings() -> AppSettings {
         clamshell_microphone: None,
         selected_output_device: None,
         translate_to_english: false,
-        selected_language: "auto".to_string(),
+        selected_language: default_selected_language(),
         overlay_position: default_overlay_position(),
         debug_mode: false,
         log_level: default_log_level(),
@@ -1636,6 +1636,20 @@ mod tests {
                 serde_json::to_value(&salvaged).unwrap(),
                 default_settings_json()
             );
+        }
+    }
+
+    #[test]
+    fn trial_language_defaults_to_english_and_keeps_explicit_language_choices() {
+        assert_eq!(get_default_settings().selected_language, "en");
+        let mut raw = default_settings_json();
+        raw.as_object_mut().unwrap().remove("selected_language");
+        let settings: AppSettings = serde_json::from_value(raw.clone()).unwrap();
+        assert_eq!(settings.selected_language, "en");
+        for language in ["auto", "en", "hi"] {
+            raw["selected_language"] = serde_json::json!(language);
+            let settings: AppSettings = serde_json::from_value(raw.clone()).unwrap();
+            assert_eq!(settings.selected_language, language);
         }
     }
 

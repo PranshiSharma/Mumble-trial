@@ -5,16 +5,29 @@ use std::sync::LazyLock;
 use tauri::AppHandle;
 
 static TERMS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:blink[ \t]+it|blinkit|blanket|amazon|swiggy|somato|zomato|carva|canva|canvas|chokran|chalk|crayon)\b").unwrap()
+    Regex::new(r"(?i)\b(?:otter[ \t]+(?:groceries|dinner)|(?:blink[ \t]+me|plinkme)[ \t]+(?:a[ \t]+)?blanket|blink[ \t]+it|blinkit|blinket|plinkit|blanket|amazon|swiggy|swaggy|somato|sumato|tomato|zomato|carva|canva|canvas|chokran|chalk|crayon)\b").unwrap()
 });
 static PROTECTED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)```.*?```|`[^`]*`|https?://\S+|www\.\S+|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|"(?:[^"\\]|\\.)*"|“[^”]*”"#).unwrap()
 });
 static GROCERY_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|buy(?:ing)?|bought|get|getting|got)\b[^.!?;\n]{0,65}\b(?:groceries|grocery|vegetables|milk|essentials)\b[^.!?;\n]{0,25}\b(?:from|via|using|through)\s+$").unwrap()
+    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|otter|buy(?:ing)?|bought|get|getting|got)\b[^.!?;\n]{0,65}\b(?:groceries|grocery|vegetables|milk|essentials)\b[^.!?;\n]{0,25}\b(?:from|via|using|through)\s+$").unwrap()
 });
 static GROCERY_AFTER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^\s+grocery(?:\s+delivery)?\s+app\b").unwrap());
+
+static FOOD_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|otter)\s+(?:food|dinner|lunch|breakfast|takeaway|takeout)\s+(?:from|on|via|using|through)\s+(?:(?:zomato|somato|sumato|tomato|swiggy|swaggy)\s+(?:and|or)\s+)?$").unwrap()
+});
+static PRODUCE_AFTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s+(?:soup|sauce|juice|puree|paste|farm|plants?|seeds?)\b").unwrap()
+});
+static GROCERY_REQUEST_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|otter)\s+groceries\s+from\s+(?:blinkit|blinket|plinkit|blanket|blink\s+it)\s+and\s+$").unwrap()
+});
+static DELIVERY_FROM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s+from\s+(?:blinkit|blinket|plinkit|blanket|somato|sumato|zomato|swiggy|swaggy|amazon)\b").unwrap()
+});
 static DESIGN_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:create[ds]?|creating|make|making|made|design(?:ed|ing)?|edit(?:ing)?|update|updating)\b[^.!?;\n]{0,65}\b(?:instagram|social\s+media)\b[^.!?;\n]{0,30}\b(?:in|using|with)\s+$").unwrap()
 });
@@ -31,7 +44,7 @@ static APP_AFTER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^\s+(?:app|software|application|editor)\b").unwrap());
 static GUARDED_WORDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)\b(?:blankets?|canvas(?:es)?|blinkit|amazon|swiggy|zomato|canva|chalk|crayons?)\b",
+        r"(?i)\b(?:blankets?|canvas(?:es)?|tomato(?:es)?|blinkit|amazon|swiggy|zomato|canva|chalk|crayons?)\b",
     )
     .unwrap()
 });
@@ -52,10 +65,15 @@ pub fn owns_custom_word(word: &str) -> bool {
     matches!(
         normalized(word).as_str(),
         "blinkit"
+            | "blinket"
+            | "plinkit"
             | "blink it"
             | "blanket"
             | "amazon"
             | "swiggy"
+            | "sumato"
+            | "swaggy"
+            | "tomato"
             | "somato"
             | "zomato"
             | "carva"
@@ -120,10 +138,25 @@ pub fn format(text: &str, enabled: bool) -> String {
             "blinkit" => Some("Blinkit"),
             "amazon" => Some("Amazon"),
             "swiggy" => Some("Swiggy"),
-            "somato" | "zomato" => Some("Zomato"),
+            "somato" | "sumato" | "zomato" => Some("Zomato"),
+            "tomato" if FOOD_BEFORE.is_match(before) && !PRODUCE_AFTER.is_match(after) => {
+                Some("Zomato")
+            }
+            "swaggy" if FOOD_BEFORE.is_match(before) => Some("Swiggy"),
+            "otter groceries" if before.trim().is_empty() && DELIVERY_FROM.is_match(after) => {
+                Some("Order groceries")
+            }
+            "otter dinner" if before.trim().is_empty() && DELIVERY_FROM.is_match(after) => {
+                Some("Order dinner")
+            }
+            "blink me blanket" | "blink me a blanket" | "plinkme blanket" | "plinkme a blanket"
+                if GROCERY_REQUEST_BEFORE.is_match(before) =>
+            {
+                Some("bring me a blanket")
+            }
             "carva" | "canva" => Some("Canva"),
             "chokran" => Some("Chalk and Crayon"),
-            "blanket" | "blink it"
+            "blanket" | "blink it" | "blinket" | "plinkit"
                 if GROCERY_BEFORE.is_match(before) || GROCERY_AFTER.is_match(after) =>
             {
                 Some("Blinkit")
@@ -156,6 +189,7 @@ fn guarded_counts(text: &str) -> std::collections::BTreeMap<String, usize> {
             "blankets" => "blanket",
             "canvases" => "canvas",
             "crayons" => "crayon",
+            "tomatoes" => "tomato",
             other => other,
         };
         *counts.entry(key.to_string()).or_default() += 1;
@@ -225,6 +259,61 @@ mod tests {
             ),
         ] {
             assert_eq!(format(input, true), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn corrects_observed_voice_variants_only_in_supported_contexts() {
+        for (input, expected) in [
+            (
+                "order groceries from blinket and bring me a blanket.",
+                "order groceries from Blinkit and bring me a blanket.",
+            ),
+            (
+                "Otter groceries from Plinkit and Plinkme blanket.",
+                "Order groceries from Blinkit and bring me a blanket.",
+            ),
+            (
+                "Order groceries from Blinkit and blink me blanket",
+                "Order groceries from Blinkit and bring me a blanket",
+            ),
+            (
+                "Otter dinner from Sumato in Swiggy.",
+                "Order dinner from Zomato in Swiggy.",
+            ),
+            (
+                "Order dinner from tomato and Swaggy",
+                "Order dinner from Zomato and Swiggy",
+            ),
+            ("Order dinner from tomato", "Order dinner from Zomato"),
+            ("Buy a tomato from Amazon", "Buy a tomato from Amazon"),
+            ("Make dinner from tomato", "Make dinner from tomato"),
+            (
+                "Order dinner from tomato soup",
+                "Order dinner from tomato soup",
+            ),
+            (
+                "Order dinner from the tomato farm",
+                "Order dinner from the tomato farm",
+            ),
+            (
+                "The otter swam past a blanket",
+                "The otter swam past a blanket",
+            ),
+            ("Blink me a blanket", "Blink me a blanket"),
+            ("That outfit is swaggy", "That outfit is swaggy"),
+            ("tomato", "tomato"),
+            ("blinket", "blinket"),
+            (
+                "say \"Order dinner from tomato\"",
+                "say \"Order dinner from tomato\"",
+            ),
+            ("tomato at example dot com", "tomato at example dot com"),
+        ] {
+            let result = format(input, true);
+            assert_eq!(result, expected, "{input}");
+            assert_eq!(format(&result, true), result, "idempotence: {input}");
+            assert_eq!(format(input, false), input);
         }
     }
 
