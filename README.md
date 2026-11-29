@@ -1,4 +1,4 @@
-> **Personal trial fork:** This is `PranshiSharma/Mumble-trial`. The first experiment adds opt-in English writing profiles, saved context and examples, and a text preview in Clean Dictation. See [TRIAL.md](TRIAL.md) for setup, limitations and testing status. Existing download links below install the upstream baseline preview, not Mumble Trial.
+> **Personal trial fork:** This is `PranshiSharma/Mumble-trial`. Experiments add English writing profiles, saved context and examples, a context-aware brand dictionary, and native text previews. See [TRIAL.md](TRIAL.md) for setup, limitations and testing status. Existing download links below install the upstream baseline preview, not Mumble Trial.
 
 <p align="center">
   <picture>

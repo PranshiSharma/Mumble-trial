@@ -75,6 +75,38 @@ In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and mod
 
 ## Behavior and limits
 
+### Brand dictionary
+
+The opt-in **Brand dictionary** setting is on the Clean Dictation settings page, above English writing profiles. It applies to all final trial transcriptions, including ordinary dictation with Clean Dictation off. Its own text preview is local and does not need a cleanup provider or speech model.
+
+The first curated list supports Blinkit, Amazon, Swiggy, Zomato, Canva, Chalk and Crayon. Known supplied variants include `Somato`, `Carva` and `chokran`. The combined `chokran` variant means `Chalk and Crayon`, as supplied for this trial. Unlisted pronunciations are not guessed.
+
+Common words need context:
+
+| Input                                            | Dictionary result                                |
+| ------------------------------------------------ | ------------------------------------------------ |
+| Order groceries from blanket                     | Order groceries from Blinkit                     |
+| Bring me a blanket                               | Unchanged                                        |
+| Create an Instagram post in canvas               | Create an Instagram post in Canva                |
+| Paint on the canvas                              | Unchanged                                        |
+| Resize the canvas                                | Unchanged                                        |
+| Open Canvas                                      | Unchanged because the app is ambiguous           |
+| Order groceries from blanket and bring a blanket | Order groceries from Blinkit and bring a blanket |
+
+Quoted text, code, URLs, filenames and addresses are protected. Painting, resizing and learning-platform cues prevent `canvas` from becoming `Canva`. When this dictionary is enabled, its listed names are excluded from the older context-free Custom Words matcher and Whisper decode hints.
+
+The dictionary runs before model cleanup and again at final output. Cleanup is rejected if it changes protected common-word or listed-brand counts, or changes a protected quoted/code/address region. In that case the local dictionary's prepared transcript is kept, which can forgo grammar changes to preserve the words. This is a conservative word-preservation check, not a full semantic validator.
+
+[BRAND_CASES.json](BRAND_CASES.json) contains the acceptance inputs and expected results, not fabricated model outputs. The same saved switch can be tested headlessly:
+
+```sh
+"/path/to/Mumble Trial.app/Contents/MacOS/mumble-trial" --preview-brand-dictionary "Order groceries from blanket and bring a blanket"
+```
+
+The dictionary starts disabled in fresh and existing settings. Turning it off restores the existing transcription behavior. Brand corrections apply to completed transcripts; this does not retrain the speech recognizer or change its live partial captions.
+
+### Writing profiles
+
 Profiles apply to Clean Dictation only. Ordinary transcription retains the existing local number/email toggles. A successful profile controls contextual numbers itself, so a final blanket conversion cannot change `two books` back to `2 books`.
 
 Clear standalone spoken or written email addresses use the existing local email formatter and bypass the model. This keeps `alex attherate example dot com` as exactly `alex@example.com`, without an unspoken `Email` prefix. Surrounding sentences still use normal cleanup.
@@ -87,11 +119,14 @@ The profile replaces the legacy custom cleanup prompt while enabled. Turning it 
 
 ## Observed checks on 29 November 2026
 
-- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The final native suite passed 300 tests, including the standalone-email regression. After the deadline adjustment, all 11 action tests also passed. Clippy completed with warnings.
+- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The final native suite passed 309 tests, including brand context, protected-word cleanup fallback, legacy Custom Words isolation, native command registration and standalone-email regressions. Clippy completed with warnings.
 - The packaged app opened in text-preview mode without Microphone or Accessibility prompts. Profile saving, both format selections, restart persistence, provider persistence, unsaved-preview gating, original-text fallback and blank/oversized input rejection were exercised in the real native app.
 - Ten selected Grammar only cases ran through the native cleanup command with the local `mumble-writing` preset and starter context. Five matched their specification exactly; five omitted the final period. Grammar, covered number forms, OTP leading zeros, negation and email content were correct in these samples. This is **not** a passing result for the full 75-case specification.
 - Three longer Work message samples corrected grammar, retained negation, used `Mumble` from context, formatted `25` and `₹20,000`, and converted a spoken email. One initial `hi` remained lowercase. Capitalization and sentence-ending punctuation still need improvement.
 - Additional packaged checks returned exactly `alex@example.com` for a bare spoken address, preserved `one@example.com`, and converted `I have 2 books` to `I have two books.` The standalone address was also verified through the native preview UI after fixing an unwanted `Email` prefix from the model.
+- The installed brand dictionary passed all 36 exact [brand acceptance cases](BRAND_CASES.json). Six additional native writing-profile previews through the local cleanup model retained the required brands and ordinary words. These checks cover word preservation, not all grammar or semantic accuracy.
+- The native dictionary UI was exercised for enable/disable, preview invalidation, correction rules and saved-switch persistence after restart. Existing settings defaulted off before explicit enabling.
+- Two generated-speech WAVs were transcribed through the same local Whisper base.en Q8 model before and after the dictionary change. The ordinary sample remained exactly `Bring me a blanket, paint on the canvas, resize the canvas, buy a blanket from Amazon.` The brand sample changed from `Order groceries from blanket and bring a blanket. Create an Instagram post in Canvas.` to `Order groceries from Blinkit and bring a blanket. Create an Instagram post in Canva.` This is generated-speech evidence, not acceptance of a real microphone or the user's accent.
 - Windows native trial builds, live microphone capture, recording shortcuts, cancellation and paste acceptance remain pending. No trial release or upstream PR has been created.
 
 ## Implementation and acceptance
