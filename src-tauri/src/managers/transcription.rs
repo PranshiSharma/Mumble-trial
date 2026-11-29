@@ -1315,11 +1315,15 @@ impl TranscriptionManager {
                         // whisper run extension to a non-whisper arch is rejected
                         // with INVALID_ARG, so skip it there and let the fuzzy
                         // post-correction handle custom words instead.
-                        let family = if settings.custom_words.is_empty() || !model_is_whisper {
+                        let custom_words = crate::brand_dictionary::legacy_custom_words(
+                            &settings.custom_words,
+                            settings.brand_dictionary_enabled,
+                        );
+                        let family = if custom_words.is_empty() || !model_is_whisper {
                             None
                         } else {
                             Some(RunExtension::Whisper(WhisperRunOptions {
-                                initial_prompt: Some(settings.custom_words.join(", ")),
+                                initial_prompt: Some(custom_words.join(", ")),
                                 ..Default::default()
                             }))
                         };
@@ -1810,12 +1814,12 @@ fn post_process_transcription_text(
             _ => raw,
         };
 
-        let corrected = if !settings.custom_words.is_empty() && !custom_words_already_prompted {
-            apply_custom_words(
-                &raw,
-                &settings.custom_words,
-                settings.word_correction_threshold,
-            )
+        let custom_words = crate::brand_dictionary::legacy_custom_words(
+            &settings.custom_words,
+            settings.brand_dictionary_enabled,
+        );
+        let corrected = if !custom_words.is_empty() && !custom_words_already_prompted {
+            apply_custom_words(&raw, &custom_words, settings.word_correction_threshold)
         } else {
             raw
         };
@@ -1827,8 +1831,11 @@ fn post_process_transcription_text(
             settings.filler_word_removal_enabled,
         );
 
+        let normalized = normalize_transcription_output(&without_fillers);
+        let branded =
+            crate::brand_dictionary::format(&normalized, settings.brand_dictionary_enabled);
         format_transcript(
-            &normalize_transcription_output(&without_fillers),
+            &branded,
             settings.number_formatting_enabled,
             settings.email_formatting_enabled,
         )
@@ -2239,6 +2246,24 @@ pub fn get_available_accelerators() -> AvailableAccelerators {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brand_dictionary_owns_names_instead_of_unsafe_fuzzy_correction() {
+        let settings = AppSettings {
+            brand_dictionary_enabled: true,
+            custom_words: vec!["Blinkit".into(), "Canva".into()],
+            ..Default::default()
+        };
+        for prompted in [false, true] {
+            let result = post_process_transcription_text(
+                "Bring a blanket and paint on the canvas".into(),
+                &settings,
+                prompted,
+                &OutputLanguageEvidence::UserSelected("en".into()),
+                &languages(&["en"]),
+            );
+            assert_eq!(result, "Bring a blanket and paint on the canvas");
+        }
+    }
     use super::*;
 
     fn languages(codes: &[&str]) -> Vec<String> {
