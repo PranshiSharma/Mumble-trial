@@ -1,5 +1,7 @@
 # Building Mumble
 
+> **Personal trial:** This fork builds `Mumble Trial` with executable `mumble-trial` and identifier `com.pranshisharma.mumble.trial`. Read [TRIAL.md](TRIAL.md) first. The release, packaging and installation helpers described below belong to the inherited upstream baseline and have not been adapted or verified for publishing trial releases.
+
 Use Bun and stable Rust with the macOS Command Line Tools and CMake installed. Apple Silicon release builds use the native Metal backend. Intel builds require the matching ONNX Runtime dynamic library, configured by the release workflow.
 
 The Apple Intelligence bridge also builds with standalone Command Line Tools when their SDK includes FoundationModels. Its structured response type uses explicit `Generable` conformance so it does not depend on Xcode's macro plugin. Older SDKs retain the unavailable-provider stub.

@@ -1,4 +1,4 @@
-> **Personal trial fork:** This is `PranshiSharma/Mumble-trial`. See [TRIAL.md](TRIAL.md) for the English grammar and contextual-number rules, prompt and acceptance examples. These proposed changes are not implemented yet. Existing download links below install the upstream baseline preview.
+> **Personal trial fork:** This is `PranshiSharma/Mumble-trial`. The first experiment adds opt-in English writing profiles, saved context and examples, and a text preview in Clean Dictation. See [TRIAL.md](TRIAL.md) for setup, limitations and testing status. Existing download links below install the upstream baseline preview, not Mumble Trial.
 
 <p align="center">
   <picture>

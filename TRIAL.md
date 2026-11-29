@@ -4,10 +4,10 @@ This is PranshiSharma's experimental fork of [OsirisMedici/Mumble](https://githu
 
 ## Current status
 
-The app source is copied from upstream commit `c4dd3b6545b3c8e1f03d1170467798034cf35a6c`. This setup adds the proposed English rules, a prompt and acceptance examples. The new grammar and contextual-number behavior is **not implemented yet**. The existing app behavior remains the baseline.
+The baseline is upstream commit `c4dd3b6545b3c8e1f03d1170467798034cf35a6c`. The first experiment implements two opt-in writing formats in **Clean Dictation**: **Grammar only** and **Work message**. Both use the shared English rules, saved context and examples, and the selected cleanup provider. Profiles start disabled.
 
 - [English rules](ENGLISH_RULES.md) records the full proposed behavior.
-- [Formatter prompt](ENGLISH_FORMATTER_PROMPT.txt) is ready for a future formatter to consume.
+- [Formatter prompt](ENGLISH_FORMATTER_PROMPT.txt) is compiled into the native writing-profile pipeline.
 - [Acceptance examples](ENGLISH_CASES.json) records expected results for future testing. These are specification examples, not passing runtime tests.
 - [Build instructions](BUILD.md) describe the existing app's build process.
 
@@ -17,7 +17,79 @@ The download links inherited from upstream install the existing upstream preview
 
 Develop and publish experiments in `PranshiSharma/Mumble-trial`. Keep `OsirisMedici/Mumble` unchanged during the trial. Preserve original copyright and dependency notices. Do not commit recordings, credentials, personal transcripts, model weights or local evidence.
 
-Before installing an experimental build, give it a separate visible name, bundle identifier and settings/data directory so testing can coexist with the installed Mumble app. Do not overwrite the working app or silently migrate its settings and models. This isolation is planned work, not a change made by this repository setup.
+The trial uses **Mumble Trial**, executable `mumble-trial`, and bundle identifier `com.pranshisharma.mumble.trial`. Its settings/data directory is separate from Mumble. Windows portable mode accepts only the trial's own marker; it does not adopt legacy portable data. Settings, credentials and speech models are not copied from the working app.
+
+## Try the first profiles
+
+Build from this fork using the prerequisites in BUILD.md and Bun:
+
+```sh
+bun install
+bun run tauri build --bundles app
+```
+
+On Apple Silicon, the application bundle is normally in `src-tauri/target/release/bundle/macos/Mumble Trial.app` (or the target-specific directory when passing `--target aarch64-apple-darwin`). Keep it alongside your existing Mumble app. The inherited release workflows and installer scripts target the upstream baseline; do not use them to publish or install this experiment. This change does not provide a Windows installer or establish Windows runtime acceptance.
+
+For text testing without microphone access, launch the built Mac executable:
+
+```sh
+"/path/to/Mumble Trial.app/Contents/MacOS/mumble-trial" --profile-settings
+```
+
+1. Enable Clean Dictation and select a supported provider/model. Apple Intelligence requires a supported, configured Mac. Other providers use their existing configuration fields.
+2. Under **English writing profiles**, enable the profile, choose **Grammar only** or **Work message**, and paste the [starter context](TRIAL_CONTEXT.txt) into **Your context**. Edit the product spelling and preferences for your own writing. The extra formatting reminders improved number-style adherence in this small local model.
+3. Add examples such as `Spoken: I has two books. Written: I have two books.` Context and examples are shared by the two formats in this first version, each limited to 4,000 characters.
+4. Choose **Save profile**. Preview remains unavailable while changes are unsaved.
+5. Enter a short sample (up to 2,000 characters) and choose **Preview profile**. This makes one request to the selected cleanup provider with the saved context and examples. It does not record audio, paste text or save a dictation-history entry.
+
+The `--profile-settings` mode does not initialize recording, recording shortcuts, model managers or paste. Quit the trial and launch it normally for full dictation onboarding. Real microphone, shortcut, cancellation and paste acceptance remain separate checks.
+
+The saved profile can also be exercised with the native CLI:
+
+```sh
+"/path/to/Mumble Trial.app/Contents/MacOS/mumble-trial" --preview-writing-profile "I has two books"
+```
+
+The result is JSON containing `original`, `output` and `applied`. `applied: false` means the original text was kept. A disabled profile or empty/oversized preview input returns an error.
+
+### Local cleanup provider
+
+For a local trial without API credentials, [Ollama](https://docs.ollama.com/macos) exposes an [OpenAI-compatible local API](https://docs.ollama.com/api/openai-compatibility). The [Qwen3 4B Instruct model](https://ollama.com/library/qwen3:4b-instruct) downloads approximately 2.5 GB. Model quality and speed still need checking on your computer.
+
+On Mac, start the installed Ollama CLI in one terminal:
+
+```sh
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_KEEP_ALIVE=60s ollama serve
+```
+
+In another terminal, download the local model:
+
+```sh
+ollama pull qwen3:4b-instruct
+ollama create mumble-writing -f TRIAL.Modelfile
+```
+
+Run the create command from this repository. [TRIAL.Modelfile](TRIAL.Modelfile) reuses the same weights with temperature 0, seed 42 and an 8,192-token context window; it is a sampling preset, not a fine-tuned model.
+
+In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and model `mumble-writing`. The local endpoint does not require an API key. Keep the server running while previewing. This setup does not register a login service or enable cloud inference.
+
+## Behavior and limits
+
+Profiles apply to Clean Dictation only. Ordinary transcription retains the existing local number/email toggles. A successful profile controls contextual numbers itself, so a final blanket conversion cannot change `two books` back to `2 books`.
+
+Missing configuration, provider errors, empty responses and timeouts preserve the exact original transcript. A small conservative check also rejects output that removes all explicit negation or changes an already-written email address. This is not a complete meaning or factual-value validator. Grammar, contextual numbers and spoken emails depend on the chosen model; the prompt alone does not guarantee correctness. Non-English text is instructed to remain unchanged.
+
+Writing profiles have a 30-second cleanup deadline to allow local model startup. The existing custom-prompt cleanup path retains its five-second deadline.
+
+The profile replaces the legacy custom cleanup prompt while enabled. Turning it off restores the selected custom prompt. Context and examples are stored locally with trial settings and sent with preview/cleanup requests to the provider you select. No provider credentials are supplied by this repository.
+
+## Observed checks on 29 November 2026
+
+- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The native suite passed 299 tests; after the deadline adjustment, all 11 action tests passed again. Clippy completed with warnings in existing code.
+- The packaged app opened in text-preview mode without Microphone or Accessibility prompts. Profile saving, both format selections, restart persistence, provider persistence, unsaved-preview gating, original-text fallback and blank/oversized input rejection were exercised in the real native app.
+- Ten selected Grammar only cases ran through the native cleanup command with the local `mumble-writing` preset and starter context. Five matched their specification exactly; five omitted the final period. Grammar, covered number forms, OTP leading zeros, negation and email content were correct in these samples. This is **not** a passing result for the full 75-case specification.
+- Three longer Work message samples corrected grammar, retained negation, used `Mumble` from context, formatted `25` and `₹20,000`, and converted a spoken email. One initial `hi` remained lowercase. Capitalization and sentence-ending punctuation still need improvement.
+- Windows native trial builds, live microphone capture, recording shortcuts, cancellation and paste acceptance remain pending. No trial release or upstream PR has been created.
 
 ## Implementation and acceptance
 
@@ -29,4 +101,4 @@ Before installing an experimental build, give it a separate visible name, bundle
 6. Run the repository's relevant lint, formatting, build and native checks. Record source revisions, observed results and unresolved failures.
 7. Review successful examples and failures together. Create an upstream PR only after the trial is accepted. No upstream PR is part of this setup.
 
-A proposed prompt cannot by itself guarantee grammar correction. Implementation must choose a suitable local or explicitly configured provider, handle its errors, and preserve the existing privacy choices. No provider, model or API key is configured by this setup.
+The prompt cannot guarantee grammar correction or preserve every possible meaning. Review the trial output before accepting it. Configure providers locally; this repository contains no API credentials, model weights or personal transcripts.
