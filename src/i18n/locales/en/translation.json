@@ -708,6 +708,27 @@
       "fallbackHelp": "The cleanup provider did not return usable output, timed out, or changed protected text. Check the provider and model configuration.",
       "replacesCustom": "The saved writing profile supplies cleanup instructions. Turn the profile off to use your custom cleanup prompt.",
       "previewMode": "Mumble Trial · Text preview only. Microphone capture, recording shortcuts and paste are not initialized in this mode."
+    },
+    "brandDictionary": {
+      "title": "Brand dictionary",
+      "description": "Correct known brand spellings while keeping ordinary words when the meaning is unclear.",
+      "enable": "Use the brand dictionary",
+      "scope": "Applies to all trial dictation, including Clean Dictation. Common-word aliases need clear context.",
+      "brands": "Blinkit, Amazon, Swiggy, Zomato, Canva, Chalk and Crayon.",
+      "rules": "Supported names and correction rules",
+      "blinkit": "Blinkit: \"blink it\" or \"blanket\" with clear grocery-delivery wording, such as \"order groceries from blanket\". A normal blanket stays unchanged.",
+      "zomato": "Zomato: the known variant \"Somato\".",
+      "canva": "Canva: \"Carva\"; \"canvas\" only with clear digital-design wording, such as \"create an Instagram post in canvas\". Painting, resizing, files and learning-platform uses stay unchanged.",
+      "tools": "Chalk and Crayon: app context for the ordinary words \"chalk\" and \"crayon\". The supplied combined variant \"chokran\" becomes \"Chalk and Crayon\".",
+      "other": "Amazon and Swiggy: preserve their spelling and capitalization. Unlisted pronunciations are not guessed.",
+      "literal": "Quoted wording, code, URLs and addresses stay unchanged. Uncertain uses of \"blanket\" and \"canvas\" stay unchanged. Cleanup falls back if it changes protected words or invents a listed brand.",
+      "input": "Try brands and ordinary words",
+      "sample": "Order groceries from blanket and bring a blanket. Create an Instagram post in canvas. Paint on the canvas.",
+      "notice": "This preview runs the local dictionary only. It does not record audio, use a cleanup model, paste text or save history.",
+      "preview": "Preview dictionary",
+      "running": "Checking…",
+      "output": "Dictionary output",
+      "error": "Could not save or preview the dictionary. Try again."
     }
   },
   "footer": {
