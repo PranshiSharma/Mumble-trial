@@ -217,6 +217,78 @@
       "category": "standalone",
       "input": "chokran",
       "expected": "Chalk and Crayon"
+    },
+    {
+      "id": "brand-037",
+      "category": "voice-regression",
+      "input": "Order groceries from blinket and bring me a blanket.",
+      "expected": "Order groceries from Blinkit and bring me a blanket."
+    },
+    {
+      "id": "brand-038",
+      "category": "voice-regression",
+      "input": "Otter groceries from Plinkit and Plinkme blanket.",
+      "expected": "Order groceries from Blinkit and bring me a blanket."
+    },
+    {
+      "id": "brand-039",
+      "category": "voice-regression",
+      "input": "Order groceries from Blinkit and blink me blanket",
+      "expected": "Order groceries from Blinkit and bring me a blanket"
+    },
+    {
+      "id": "brand-040",
+      "category": "voice-regression",
+      "input": "Otter dinner from Sumato in Swiggy.",
+      "expected": "Order dinner from Zomato in Swiggy."
+    },
+    {
+      "id": "brand-041",
+      "category": "voice-regression",
+      "input": "Order dinner from tomato and Swaggy",
+      "expected": "Order dinner from Zomato and Swiggy"
+    },
+    {
+      "id": "brand-042",
+      "category": "voice-regression",
+      "input": "Buy a tomato from Amazon",
+      "expected": "Buy a tomato from Amazon"
+    },
+    {
+      "id": "brand-043",
+      "category": "voice-regression",
+      "input": "Make dinner from tomato",
+      "expected": "Make dinner from tomato"
+    },
+    {
+      "id": "brand-044",
+      "category": "voice-regression",
+      "input": "Order dinner from tomato soup",
+      "expected": "Order dinner from tomato soup"
+    },
+    {
+      "id": "brand-045",
+      "category": "voice-regression",
+      "input": "The otter swam past a blanket",
+      "expected": "The otter swam past a blanket"
+    },
+    {
+      "id": "brand-046",
+      "category": "voice-regression",
+      "input": "Blink me a blanket",
+      "expected": "Blink me a blanket"
+    },
+    {
+      "id": "brand-047",
+      "category": "voice-regression",
+      "input": "That outfit is swaggy",
+      "expected": "That outfit is swaggy"
+    },
+    {
+      "id": "brand-048",
+      "category": "voice-regression",
+      "input": "tomato at example dot com",
+      "expected": "tomato at example dot com"
     }
   ]
 }

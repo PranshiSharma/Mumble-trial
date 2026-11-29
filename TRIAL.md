@@ -79,7 +79,7 @@ In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and mod
 
 The opt-in **Brand dictionary** setting is on the Clean Dictation settings page, above English writing profiles. It applies to all final trial transcriptions, including ordinary dictation with Clean Dictation off. Its own text preview is local and does not need a cleanup provider or speech model.
 
-The first curated list supports Blinkit, Amazon, Swiggy, Zomato, Canva, Chalk and Crayon. Known supplied variants include `Somato`, `Carva` and `chokran`. The combined `chokran` variant means `Chalk and Crayon`, as supplied for this trial. Unlisted pronunciations are not guessed.
+The first curated list supports Blinkit, Amazon, Swiggy, Zomato, Canva, Chalk and Crayon. Known supplied variants include `Somato`, `Sumato`, `Carva` and `chokran`. Live-voice variants `blinket` and `Plinkit` require grocery-delivery context; `tomato` and `Swaggy` require an explicit food-delivery order. Tomato ingredients, soup and farm wording stay unchanged. The combined `chokran` variant means `Chalk and Crayon`, as supplied for this trial. Unlisted pronunciations are not guessed.
 
 Common words need context:
 
@@ -103,7 +103,17 @@ The dictionary runs before model cleanup and again at final output. Cleanup is r
 "/path/to/Mumble Trial.app/Contents/MacOS/mumble-trial" --preview-brand-dictionary "Order groceries from blanket and bring a blanket"
 ```
 
+The observed sentence-start `Otter groceries/dinner from` error is corrected only before a supported delivery brand. The observed `blink me blanket` or `Plinkme blanket` phrase becomes `bring me a blanket` only directly after a Blinkit grocery order. These are bounded corrections from the voice trial, not a general phonetic or grammar system.
+
 The dictionary starts disabled in fresh and existing settings. Turning it off restores the existing transcription behavior. Brand corrections apply to completed transcripts; this does not retrain the speech recognizer or change its live partial captions.
+
+### English recognition and spoken email fixes
+
+This English trial now defaults to **English** for new settings, missing language fields and a language reset. Existing explicit choices, including Auto and Hindi, are retained. For English-only dictation, select **General → Language → English**. Auto-detect can pick another language for short or accented speech; this change does not claim to repair the model's automatic language detector. The selected model must support the chosen language.
+
+The shared batch/live recognition run plan passes English explicitly to supported engines without requesting translation. Auto is still available for intentional multilingual use. The trial's active Nemotron model supports the explicit English selection.
+
+Enable **Formatting → Spoken email addresses** to format addresses locally. After an explicit cue such as `send an email on` or `email me on`, a split name before a written numeric account is joined: `email me on Alex smith211@example.com` becomes `email me on alexsmith211@example.com`. Generic recipient wording such as `Contact Alex smith211@example.com` and complete written addresses stay unchanged. Spoken full-name addresses also work after these cues, including digit words such as `Alex smith two one one at example dot com` and leading zeros. Address cues accept up to 12 name/digit tokens, still subject to the existing address validation. No personal address is hardcoded, and no missing domain is guessed.
 
 ### Writing profiles
 
@@ -119,15 +129,17 @@ The profile replaces the legacy custom cleanup prompt while enabled. Turning it 
 
 ## Observed checks on 29 November 2026
 
-- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The final native suite passed 309 tests, including brand context, protected-word cleanup fallback, legacy Custom Words isolation, native command registration and standalone-email regressions. Clippy completed with warnings.
+- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The native suite passed 314 tests, including observed voice variants, split numeric email accounts, full-paragraph corrections, English recognition intent, brand context, protected-word cleanup fallback, legacy Custom Words isolation, native command registration and standalone-email regressions. Clippy completed with warnings. After expanding the spoken-email cue limit, all nine formatter module tests passed against the final formatter source, including first-pass output and repeated-formatting checks.
 - The packaged app opened in text-preview mode without Microphone or Accessibility prompts. Profile saving, both format selections, restart persistence, provider persistence, unsaved-preview gating, original-text fallback and blank/oversized input rejection were exercised in the real native app.
 - Ten selected Grammar only cases ran through the native cleanup command with the local `mumble-writing` preset and starter context. Five matched their specification exactly; five omitted the final period. Grammar, covered number forms, OTP leading zeros, negation and email content were correct in these samples. This is **not** a passing result for the full 75-case specification.
 - Three longer Work message samples corrected grammar, retained negation, used `Mumble` from context, formatted `25` and `₹20,000`, and converted a spoken email. One initial `hi` remained lowercase. Capitalization and sentence-ending punctuation still need improvement.
 - Additional packaged checks returned exactly `alex@example.com` for a bare spoken address, preserved `one@example.com`, and converted `I have 2 books` to `I have two books.` The standalone address was also verified through the native preview UI after fixing an unwanted `Email` prefix from the model.
-- The installed brand dictionary passed all 36 exact [brand acceptance cases](BRAND_CASES.json). Six additional native writing-profile previews through the local cleanup model retained the required brands and ordinary words. These checks cover word preservation, not all grammar or semantic accuracy.
+- The installed brand dictionary passed all 48 exact [brand acceptance cases](BRAND_CASES.json). Six additional native writing-profile previews through the local cleanup model retained the required brands and ordinary words. These checks cover word preservation, not all grammar or semantic accuracy.
 - The native dictionary UI was exercised for enable/disable, preview invalidation, correction rules and saved-switch persistence after restart. Existing settings defaulted off before explicit enabling.
 - Two generated-speech WAVs were transcribed through the same local Whisper base.en Q8 model before and after the dictionary change. The ordinary sample remained exactly `Bring me a blanket, paint on the canvas, resize the canvas, buy a blanket from Amazon.` The brand sample changed from `Order groceries from blanket and bring a blanket. Create an Instagram post in Canvas.` to `Order groceries from Blinkit and bring a blanket. Create an Instagram post in Canva.` This is generated-speech evidence, not acceptance of a real microphone or the user's accent.
-- Windows native trial builds, live microphone capture, recording shortcuts, cancellation and paste acceptance remain pending. No trial release or upstream PR has been created.
+- A live user microphone test exposed new ASR variants and a split email name. With English selected and the installed Nemotron model, the same two saved recordings were replayed before and after the fixes. Both final replays passed the targeted brand, bring-me phrase, email, English-script and ordinary blanket/canvas word-count checks. The initial revision still split the first name when the recognizer emitted spoken digit words; expanding the bounded address cue fixed that first-pass failure. All 48 packaged dictionary cases passed, including ordinary tomato, blanket and canvas controls. These are targeted corrections, not a full ASR or grammar pass: the longer recording still included the general recognition error `paragain` for `paragraph`, and regular dictation retained run-on punctuation. The exact personal transcripts and address remain in local evidence only.
+- English selection, email formatting and brand dictionary remained enabled after app replacement/restart, and the user-selected Fn shortcut was retained. The prior Hindi output under Auto was reported by the user; no Hindi-output baseline was captured. English-only operation is verified with English selected, not by claiming the automatic detector is repaired.
+- A fresh microphone take on this final build, Windows native trial builds, cancellation and cross-app paste acceptance remain pending. No trial release or upstream PR has been created.
 
 ## Implementation and acceptance
 
