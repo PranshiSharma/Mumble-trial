@@ -5,7 +5,7 @@ description = "Mumble - local speech to text"
 authors = ["Osiris Medici", "CJ Pais and contributors"]
 edition = "2021"
 license = "MIT"
-default-run = "karen-voice"
+default-run = "mumble-trial"
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.
@@ -19,9 +19,9 @@ incremental = true # Compile your binary in smaller steps.
 name = "karen_voice_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
-# [[bin]]
-# name = "cli"
-# path = "src/audio_toolkit/bin/cli.rs"
+[[bin]]
+name = "mumble-trial"
+path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

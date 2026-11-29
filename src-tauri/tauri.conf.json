@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mumble",
+  "productName": "Mumble Trial",
   "version": "0.1.0",
-  "identifier": "com.osirismedici.karenvoice",
+  "identifier": "com.pranshisharma.mumble.trial",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
