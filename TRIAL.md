@@ -4,10 +4,11 @@ This is PranshiSharma's experimental fork of [OsirisMedici/Mumble](https://githu
 
 ## Current status
 
-The baseline is upstream commit `c4dd3b6545b3c8e1f03d1170467798034cf35a6c`. The first experiment implements two opt-in writing formats in **Clean Dictation**: **Grammar only** and **Work message**. Both use the shared English rules, saved context and examples, and the selected cleanup provider. Profiles start disabled.
+The baseline is upstream commit `c4dd3b6545b3c8e1f03d1170467798034cf35a6c`. The trial implements two opt-in writing formats in the **Clean Dictation** settings: **Grammar only** and **Work message**. Both use the shared English rules, saved context and examples, and the selected cleanup provider. Profiles start disabled. With Clean Dictation enabled, an enabled profile now also formats regular dictation, including the user's existing Fn shortcut. Select Grammar only for minimal grammar and punctuation correction; turn the profile off to restore ordinary raw dictation.
 
 - [English rules](ENGLISH_RULES.md) records the full proposed behavior.
-- [Formatter prompt](ENGLISH_FORMATTER_PROMPT.txt) is compiled into the native writing-profile pipeline.
+- [Formatter prompt](ENGLISH_FORMATTER_PROMPT.txt) and [punctuation instructions](ENGLISH_PUNCTUATION_PROMPT.txt) are compiled into the native writing-profile pipeline.
+- [Grammar and punctuation rules](ENGLISH_GRAMMAR_PUNCTUATION.md) records the sourced rules, app policies and preservation limits.
 - [Acceptance examples](ENGLISH_CASES.json) records expected results for future testing. These are specification examples, not passing runtime tests.
 - [Build instructions](BUILD.md) describe the existing app's build process.
 
@@ -115,9 +116,29 @@ The shared batch/live recognition run plan passes English explicitly to supporte
 
 Enable **Formatting → Spoken email addresses** to format addresses locally. After an explicit cue such as `send an email on` or `email me on`, a split name before a written numeric account is joined: `email me on Alex smith211@example.com` becomes `email me on alexsmith211@example.com`. Generic recipient wording such as `Contact Alex smith211@example.com` and complete written addresses stay unchanged. Spoken full-name addresses also work after these cues, including digit words such as `Alex smith two one one at example dot com` and leading zeros. Address cues accept up to 12 name/digit tokens, still subject to the existing address validation. No personal address is hardcoded, and no missing domain is guessed.
 
+### Punctuation, grammar and visible history
+
+The enabled profile now runs on regular dictation as well as Clean Dictation. This is an intentional trial-only change. The recording shortcut stays unchanged. Turning the profile or Clean Dictation off restores regular dictation without model cleanup.
+
+The [sourced rule set](ENGLISH_GRAMMAR_PUNCTUATION.md) covers clause boundaries, full stops, direct and indirect questions, commas, lists, capitalization, agreement, verb forms and article choices. The companion [prompt](ENGLISH_PUNCTUATION_PROMPT.txt) is compiled into both profiles. These instructions do not retrain the recognizer, prove perfect grammar or recover missing words. Repeated requests are preserved unless explicitly retracted. Protected names, email addresses and ordinary-word counts are checked before accepting model output. Failures and timeouts retain the prepared transcript.
+
+The observed `sriggy` variant becomes `Swiggy` only in the dictionary's food-order context. `Painter Tomato` becomes `paint a tomato` only when it is an art instruction on a canvas at a sentence boundary, or immediately follows a Canva/then command. Descriptions of a painter, quoted wording and addresses remain protected. Unclear uses remain unchanged.
+
+Successful plain statements receive a final full stop if the model omitted it. Bare addresses, digit codes, quoted literals and uncertain question endings are left to their existing handling. The model is still responsible for sentence structure and question marks.
+
+History now displays formatted text when nonblank formatted output exists, and copies the displayed text. **Show original transcript** reveals the transcript before model cleanup; **Show formatted transcript** restores the formatted view. The underlying original and recording are retained. The original transcript can already contain the local dictionary and email corrections.
+
+The regular dictation output path can be previewed without recording or paste:
+
+```sh
+"/path/to/Mumble Trial.app/Contents/MacOS/mumble-trial" --preview-dictation "order dinner from Zomato and sriggy create a post in Canva Painter Tomato on the canvas"
+```
+
+The JSON result contains `original`, `output` and `applied`. Unlike `--preview-writing-profile`, this command also works with profiles disabled and exercises the actual regular-dictation routing. `--transcribe-file` remains an ASR/local-formatting benchmark; it does not invoke model grammar cleanup.
+
 ### Writing profiles
 
-Profiles apply to Clean Dictation only. Ordinary transcription retains the existing local number/email toggles. A successful profile controls contextual numbers itself, so a final blanket conversion cannot change `two books` back to `2 books`.
+With Clean Dictation enabled, enabled profiles apply to regular dictation and the Clean Dictation shortcut. Turning the profile off restores the ordinary local number/email path. The selected cleanup provider also receives regular dictation while the profile is enabled, together with the saved context and examples. The local trial uses the existing loopback Ollama provider. No provider is selected or installed automatically by this change. A successful profile controls contextual numbers itself, so a final blanket conversion cannot change `two books` back to `2 books`.
 
 Clear standalone spoken or written email addresses use the existing local email formatter and bypass the model. This keeps `alex attherate example dot com` as exactly `alex@example.com`, without an unspoken `Email` prefix. Surrounding sentences still use normal cleanup.
 
@@ -128,6 +149,18 @@ Writing profiles have a 30-second cleanup deadline to allow local model startup.
 The profile replaces the legacy custom cleanup prompt while enabled. Turning it off restores the selected custom prompt. Context and examples are stored locally with trial settings and sent with model-based preview/cleanup requests to the provider you select. No provider credentials are supplied by this repository.
 
 ## Observed checks on 29 November 2026
+
+### Current punctuation revision
+
+- The Apple Silicon app was rebuilt, installed and code-signature verified. All 317 native tests passed; lint, formatting, frontend build, settings and keyboard checks passed. Clippy completed with the existing warnings.
+- All 56 packaged dictionary acceptance cases passed, including the new contextual `sriggy` and `Painter Tomato` cases and literal-word controls.
+- The latest user-recorded paragraph was replayed through the installed Nemotron recognizer in English and the regular-dictation output path with the saved Grammar only profile. It corrected both target phrases, added sentence breaks and the comma before `then resize`, and supplied the final full stop. The email, repeated statements, brands and ordinary blanket/canvas/tomato counts passed the targeted checks. Model cleanup took approximately 15 seconds on this recorded paragraph; other input and model-startup times can vary.
+- Re-transcribing that same recording in the real native History view displayed the formatted output by default. Show original/Show formatted worked, and copying each view into the native example field matched its corresponding stored text exactly. The original transcript and recording remain available. No personal audio or exact transcript is committed here.
+- Grammar only, English, dictionary/email switches and the existing Fn recording shortcut remained saved. A fresh live microphone take on this revision, cancellation, cross-app paste and Windows native acceptance remain pending. The saved-recording result is not a guarantee of general English grammar or unseen accents.
+
+### Earlier trial rounds
+
+The following results describe earlier revisions and their then-observed limitations; the current checks above supersede their test counts and targeted punctuation results.
 
 - Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The native suite passed 314 tests, including observed voice variants, split numeric email accounts, full-paragraph corrections, English recognition intent, brand context, protected-word cleanup fallback, legacy Custom Words isolation, native command registration and standalone-email regressions. Clippy completed with warnings. After expanding the spoken-email cue limit, all nine formatter module tests passed against the final formatter source, including first-pass output and repeated-formatting checks.
 - The packaged app opened in text-preview mode without Microphone or Accessibility prompts. Profile saving, both format selections, restart persistence, provider persistence, unsaved-preview gating, original-text fallback and blank/oversized input rejection were exercised in the real native app.
