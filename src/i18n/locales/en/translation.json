@@ -677,6 +677,37 @@
         }
       },
       "downloadReleases": "Downloads"
+    },
+    "writingProfile": {
+      "title": "English writing profiles",
+      "description": "Use our shared English rules with your saved context and a writing format. English only.",
+      "enable": "Use a writing profile",
+      "enableDescription": "Applies to Clean Dictation only. Profile output keeps its contextual number style; the Numbers as digits setting is bypassed.",
+      "mode": "Writing format",
+      "grammarOnly": "Grammar only",
+      "workMessage": "Work message",
+      "grammarDescription": "Correct grammar and punctuation while preserving your wording and sentence order.",
+      "workDescription": "Write clear, conversational work messages in short paragraphs using only the information you dictate.",
+      "context": "Your context",
+      "contextPlaceholder": "Names, product spellings, abbreviations and writing preferences. Example: spell the app name Mumble.",
+      "examples": "Your examples",
+      "examplesPlaceholder": "Example input: please send two options\nPreferred output: Please send two options.",
+      "privacy": "Context and examples are saved on this computer. When you use Clean Dictation or preview, they are sent with the transcript to your selected cleanup provider. Do not add passwords or API keys.",
+      "save": "Save profile",
+      "saving": "Saving…",
+      "previewInput": "Try your profile with text",
+      "exampleText": "please send two options the budget is twenty thousand rupees",
+      "previewNotice": "Runs the selected cleanup model when you click Preview. Does not record, paste or save this example in history.",
+      "preview": "Preview profile",
+      "running": "Formatting…",
+      "unsaved": "Save your profile changes before previewing.",
+      "needsCleanup": "Enable Clean Dictation and choose a cleanup provider and model to preview.",
+      "error": "Could not save or preview the profile. Your existing transcript has not been changed.",
+      "output": "Formatted text",
+      "fallback": "Original text kept",
+      "fallbackHelp": "The cleanup provider did not return usable output, timed out, or changed protected text. Check the provider and model configuration.",
+      "replacesCustom": "The saved writing profile supplies cleanup instructions. Turn the profile off to use your custom cleanup prompt.",
+      "previewMode": "Mumble Trial · Text preview only. Microphone capture, recording shortcuts and paste are not initialized in this mode."
     }
   },
   "footer": {
