@@ -385,8 +385,7 @@ pub(crate) async fn process_transcription_output(
     post_process: bool,
 ) -> ProcessedTranscription {
     let settings = get_settings(app);
-    let prepared =
-        crate::brand_dictionary::format(transcription, settings.brand_dictionary_enabled);
+    let prepared = prepare_transcription(transcription, &settings);
     let result = process_prepared_output(
         &settings,
         &prepared,
@@ -394,6 +393,14 @@ pub(crate) async fn process_transcription_output(
     )
     .await;
     finish_brand_output(result, &prepared, settings.brand_dictionary_enabled)
+}
+
+fn prepare_transcription(transcription: &str, settings: &AppSettings) -> String {
+    let brands = crate::brand_dictionary::format(transcription, settings.brand_dictionary_enabled);
+    // Resolve clear spoken addresses before the model sees them. The existing
+    // protected-text checks can then reject any cleanup that changes digits,
+    // spelling or domain. Do not apply the blanket number setting to prose here.
+    crate::formatting::format_transcript(&brands, false, settings.email_formatting_enabled)
 }
 
 fn finish_brand_output(
@@ -1045,6 +1052,37 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn email_preparation_protects_spoken_digits_before_profile_cleanup() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.email_formatting_enabled = true;
+        let source = "Send an email to Alex Smith two one one at the example dot com";
+        let prepared = super::prepare_transcription(source, &settings);
+        assert_eq!(prepared, "Send an email to alexsmith211@example.com");
+        let profile = crate::writing_profiles::WritingProfile {
+            enabled: true,
+            ..Default::default()
+        };
+        for wrong in [
+            "Send an email to alex.smith@twooneone.example.com.",
+            "Send an email to alexsmith@example.com.",
+        ] {
+            let result = super::finish_profile_output(
+                super::ProcessedTranscription {
+                    final_text: wrong.into(),
+                    post_processed_text: Some(wrong.into()),
+                    post_process_prompt: None,
+                },
+                &prepared,
+                &profile,
+            );
+            assert_eq!(result.final_text, prepared);
+            assert!(result.post_processed_text.is_none());
+        }
+        settings.email_formatting_enabled = false;
+        assert_eq!(super::prepare_transcription(source, &settings), source);
+    }
 
     #[test]
     fn regular_dictation_uses_the_opted_in_profile_and_can_be_disabled() {

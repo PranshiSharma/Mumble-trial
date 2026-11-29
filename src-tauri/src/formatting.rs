@@ -165,7 +165,7 @@ pub fn format_spoken_numbers(text: &str, enabled: bool) -> String {
 // Only join text around an explicit @/spoken-at marker and a dotted domain.
 // Sentence punctuation stays outside the match. No domain is invented.
 static EMAIL_AT: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)@|attherate|\bat[ \t]+the[ \t]+rate|\bat(?:[ \t]+sign)?\b").unwrap()
+    Regex::new(r"(?i)@|attherate|\bat[ \t]+the[ \t]+rate|\bat(?:[ \t]+(?:sign|the))?\b").unwrap()
 });
 static EMAIL_LOCAL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)([a-z0-9]+(?:[ \t]*(?:[._%+\-]|\b(?:dot|period|underscore|under[ \t]+score|hyphen|dash|plus)\b)[ \t]*[a-z0-9]+|[ \t]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|[a-z0-9]))*)[ \t]*$").unwrap()
@@ -292,6 +292,58 @@ fn compact_email_part(text: &str, local: bool) -> String {
         .collect()
 }
 
+fn email_digit_token(word: &str) -> bool {
+    word.bytes().all(|b| b.is_ascii_digit())
+        || matches!(
+            word.to_ascii_lowercase().as_str(),
+            "zero"
+                | "oh"
+                | "one"
+                | "two"
+                | "three"
+                | "four"
+                | "five"
+                | "six"
+                | "seven"
+                | "eight"
+                | "nine"
+        )
+}
+
+/// A whole, short name/address fragment, not a recipient in surrounding prose.
+/// Longer fragments require a trailing digit sequence, as in "Alex Smith two
+/// one one". This is deliberately bounded rather than joining arbitrary prose.
+fn standalone_local_name(before: &str) -> Option<&str> {
+    let trimmed = before.trim();
+    let words: Vec<_> = trimmed.split_whitespace().collect();
+    if !(1..=12).contains(&words.len())
+        || !words
+            .iter()
+            .all(|word| word.bytes().all(|b| b.is_ascii_alphanumeric()) && !email_prose_word(word))
+    {
+        return None;
+    }
+    let name_words = words
+        .iter()
+        .take_while(|word| !email_digit_token(word))
+        .count();
+    (words.len() <= 3
+        || (name_words <= 3
+            && words[name_words..]
+                .iter()
+                .all(|word| email_digit_token(word))))
+    .then_some(trimmed)
+}
+
+fn split_numeric_name(name: &str) -> bool {
+    let words: Vec<_> = name.split_whitespace().collect();
+    (2..=3).contains(&words.len())
+        && words.iter().all(|word| !email_prose_word(word))
+        && words
+            .last()
+            .is_some_and(|word| word.bytes().any(|b| b.is_ascii_digit()))
+}
+
 fn format_email_addresses(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -302,19 +354,38 @@ fn format_email_addresses(text: &str) -> String {
         }
         let before = &text[cursor..at.start()];
         let cue = EMAIL_CUE.captures(before);
+        let standalone = (cursor == 0)
+            .then(|| standalone_local_name(before))
+            .flatten();
         // A recognizer can emit a name fragment followed by a written numeric
-        // account, e.g. "email me on Alex smith211@example.com". Only join
-        // that explicit address cue; ordinary written addresses keep their
-        // preceding recipient name and exact spelling.
-        let split_numeric_account = cue.as_ref().is_some_and(|capture| {
-            let name = capture.get(1).unwrap().as_str();
-            let words: Vec<_> = name.split_whitespace().collect();
-            (2..=3).contains(&words.len())
-                && words.iter().all(|w| !email_prose_word(w))
-                && words
-                    .last()
-                    .is_some_and(|w| w.bytes().any(|b| b.is_ascii_digit()))
+        // account, e.g. "email me on Alex smith211@example.com". Join only
+        // with that explicit cue or a whole standalone numeric fragment;
+        // written addresses in recipient prose keep their preceding name.
+        let whole_standalone = standalone.filter(|_| {
+            EMAIL_DOMAIN
+                .captures(&text[at.end()..])
+                .is_some_and(|domain| {
+                    text[at.end() + domain.get(1).unwrap().end()..]
+                        .chars()
+                        .all(|c| c.is_whitespace() || ".,;!?".contains(c))
+                })
         });
+        let split_numeric_account = cue
+            .as_ref()
+            .is_some_and(|capture| split_numeric_name(capture.get(1).unwrap().as_str()))
+            || whole_standalone.is_some_and(split_numeric_name);
+        // "at the" is an observed ASR variant of attherate. Accept it only
+        // in an explicit email cue or a whole standalone address fragment.
+        if at
+            .as_str()
+            .to_ascii_lowercase()
+            .split_whitespace()
+            .eq(["at", "the"])
+            && cue.is_none()
+            && standalone.is_none()
+        {
+            continue;
+        }
         if written
             .iter()
             .any(|m| m.start() <= at.start() && at.end() <= m.end())
@@ -340,17 +411,9 @@ fn format_email_addresses(text: &str) -> String {
                 local_start = name.start();
                 raw_local = name.as_str();
             }
-        } else {
-            let trimmed = before.trim();
-            let parts: Vec<_> = trimmed.split_whitespace().collect();
-            if (2..=3).contains(&parts.len())
-                && parts
-                    .iter()
-                    .all(|w| w.bytes().all(|b| b.is_ascii_alphanumeric()) && !email_prose_word(w))
-            {
-                local_start = before.find(trimmed).unwrap();
-                raw_local = trimmed;
-            }
+        } else if let Some(name) = standalone {
+            local_start = before.find(name).unwrap();
+            raw_local = name;
         }
         while let Some(space) = raw_local.find(char::is_whitespace) {
             let first = &raw_local[..space];
@@ -461,6 +524,59 @@ pub fn format_transcript(text: &str, numbers: bool, emails: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::{format_spoken_numbers, format_transcript, standalone_email};
+
+    #[test]
+    fn standalone_split_and_spoken_numeric_addresses_keep_the_username_digits() {
+        for (input, expected) in [
+            ("Alex smith211@example.com.", "alexsmith211@example.com"),
+            (
+                "Alex Smith two one one at the example dot com",
+                "alexsmith211@example.com",
+            ),
+            (
+                "Alex Smith zero zero two one one attherate example dot com",
+                "alexsmith00211@example.com",
+            ),
+            (
+                "Alex Smith211 at the outlook dot com",
+                "alexsmith211@outlook.com",
+            ),
+            (
+                "Alex Smith two one one at the company dot co dot uk",
+                "alexsmith211@company.co.uk",
+            ),
+        ] {
+            assert_eq!(
+                standalone_email(input).as_deref(),
+                Some(expected),
+                "{input}"
+            );
+            let formatted = format_transcript(input, false, true);
+            assert_eq!(format_transcript(&formatted, false, true), formatted);
+            assert_eq!(format_transcript(input, false, false), input);
+        }
+        assert_eq!(
+            format_transcript(
+                "Send an email to Alex Smith two one one at the example dot com. I have finished.",
+                false,
+                true
+            ),
+            "Send an email to alexsmith211@example.com. I have finished."
+        );
+        for input in [
+            "Contact Alex smith211@example.com",
+            "Alex smith211@example.com is the contact.",
+            "Alex Smith <smith211@example.com>",
+            "Alex smith@example.com",
+            "Meet Alex at the example dot com.",
+            "Meet Alex at   the example dot com.",
+            "We met at the office.",
+            "one@twooneone.gmail.com",
+            "alex.smith211@Example.COM",
+        ] {
+            assert_eq!(format_transcript(input, false, true), input, "{input}");
+        }
+    }
 
     #[test]
     fn standalone_emails_never_gain_unspoken_prose() {
