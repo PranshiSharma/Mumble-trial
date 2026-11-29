@@ -212,7 +212,7 @@
       },
       "language": {
         "title": "Language",
-        "description": "Select the language for speech recognition. Auto will automatically determine the language, while selecting a specific language can improve accuracy for that language.",
+        "description": "Select English to keep English dictation from switching to another language. Auto can choose the wrong language for short or accented speech. This English trial starts with English selected; your saved choice is kept.",
         "searchPlaceholder": "Search languages...",
         "noResults": "No languages found",
         "auto": "Auto"
@@ -716,11 +716,11 @@
       "scope": "Applies to all trial dictation, including Clean Dictation. Common-word aliases need clear context.",
       "brands": "Blinkit, Amazon, Swiggy, Zomato, Canva, Chalk and Crayon.",
       "rules": "Supported names and correction rules",
-      "blinkit": "Blinkit: \"blink it\" or \"blanket\" with clear grocery-delivery wording, such as \"order groceries from blanket\". A normal blanket stays unchanged.",
-      "zomato": "Zomato: the known variant \"Somato\".",
+      "blinkit": "Blinkit: \"blink it\", \"blinket\", \"Plinkit\" or \"blanket\" with clear grocery-delivery wording. A normal blanket stays unchanged. The observed \"blink me blanket\" error is corrected only directly after a Blinkit grocery order.",
+      "zomato": "Zomato: \"Somato\" and \"Sumato\". The ordinary word \"tomato\" changes only in a clear order such as \"order dinner from tomato\". Ingredients, tomato soup and farms stay unchanged.",
       "canva": "Canva: \"Carva\"; \"canvas\" only with clear digital-design wording, such as \"create an Instagram post in canvas\". Painting, resizing, files and learning-platform uses stay unchanged.",
       "tools": "Chalk and Crayon: app context for the ordinary words \"chalk\" and \"crayon\". The supplied combined variant \"chokran\" becomes \"Chalk and Crayon\".",
-      "other": "Amazon and Swiggy: preserve their spelling and capitalization. Unlisted pronunciations are not guessed.",
+      "other": "Amazon and Swiggy: preserve spelling and capitalization. \"Swaggy\" changes only in a clear food-delivery order. \"Otter groceries/dinner from\" is corrected only at a sentence start before a supported delivery brand. Unlisted pronunciations are not guessed.",
       "literal": "Quoted wording, code, URLs and addresses stay unchanged. Uncertain uses of \"blanket\" and \"canvas\" stay unchanged. Cleanup falls back if it changes protected words or invents a listed brand.",
       "input": "Try brands and ordinary words",
       "sample": "Order groceries from blanket and bring a blanket. Create an Instagram post in canvas. Paint on the canvas.",
