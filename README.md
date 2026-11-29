@@ -1,3 +1,5 @@
+> **Personal trial fork:** This is `PranshiSharma/Mumble-trial`. See [TRIAL.md](TRIAL.md) for the English grammar and contextual-number rules, prompt and acceptance examples. These proposed changes are not implemented yet. Existing download links below install the upstream baseline preview.
+
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/mumble-overview-compact.svg" />
