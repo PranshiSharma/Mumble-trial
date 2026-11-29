@@ -26,9 +26,9 @@ mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod writing_profiles;
 
 pub use cli::CliArgs;
-#[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use tauri_specta::{collect_commands, collect_events, Builder};
 pub use utils::env_flag_enabled;
@@ -699,6 +699,9 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_filler_word_removal_enabled_setting,
             shortcut::change_number_formatting_enabled_setting,
             shortcut::preview_formatting,
+            writing_profiles::set_writing_profile,
+            writing_profiles::preview_writing_profile,
+            writing_profiles::profile_preview_mode,
             shortcut::change_email_formatting_enabled_setting,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
@@ -777,6 +780,16 @@ pub fn run(cli_args: CliArgs) {
             managers::transcription::StreamPhaseEvent,
         ]);
 
+    if let Some(path) = &cli_args.export_bindings {
+        specta_builder
+            .export(
+                Typescript::default().bigint(BigIntExportBehavior::Number),
+                path,
+            )
+            .expect("Failed to export bindings");
+        return;
+    }
+
     #[cfg(debug_assertions)] // <- Only export on non-release builds
     specta_builder
         .export(
@@ -789,8 +802,10 @@ pub fn run(cli_args: CliArgs) {
 
     // The headless path must run as its own instance (see the single-instance
     // note below), not forward to an already-running app.
-    let headless_mode =
-        cli_args.transcribe_file.is_some() || cli_args.list_devices || cli_args.list_models;
+    let headless_mode = cli_args.transcribe_file.is_some()
+        || cli_args.list_devices
+        || cli_args.list_models
+        || cli_args.preview_writing_profile.is_some();
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -856,6 +871,10 @@ pub fn run(cli_args: CliArgs) {
     // instance instead.
     if !headless_mode {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if app.state::<CliArgs>().profile_settings {
+                show_main_window(app);
+                return;
+            }
             if args.iter().any(|a| a == "--toggle-transcription") {
                 signal_handle::send_transcription_input(app, "transcribe", "CLI");
             } else if args.iter().any(|a| a == "--toggle-post-process") {
@@ -908,6 +927,17 @@ pub fn run(cli_args: CliArgs) {
             // thread and exit. Deliberately skips the window, tray, overlay, audio
             // recorder (so it never opens the mic, even with always_on_microphone),
             // signal handlers, and autostart that initialize_core_logic sets up.
+            if let Some(text) = cli_args.preview_writing_profile.clone() {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let result = writing_profiles::preview_writing_profile(handle, text).await;
+                    match result {
+                        Ok(result) => { println!("{}", serde_json::to_string(&result).unwrap()); std::process::exit(0); }
+                        Err(error) => { eprintln!("{error}"); std::process::exit(1); }
+                    }
+                });
+                return Ok(());
+            }
             if headless_mode {
                 let app_handle = app.handle().clone();
                 let model_manager = Arc::new(
@@ -948,7 +978,7 @@ pub fn run(cli_args: CliArgs) {
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Mumble")
+                    .title("Mumble Trial")
                     .inner_size(680.0, 570.0)
                     .min_inner_size(680.0, 570.0)
                     .resizable(true)
@@ -1013,6 +1043,13 @@ pub fn run(cli_args: CliArgs) {
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
+            if cli_args.profile_settings {
+                // Settings and the cleanup provider are sufficient for text
+                // preview. Do not create the recorder, tray, keyboard listeners,
+                // model managers, signals, overlay, or autostart in this mode.
+                show_main_window(&app_handle);
+                return Ok(());
+            }
             initialize_core_logic(&app_handle);
 
             // Secure Input monitor (macOS): detects stuck secure input that
@@ -1111,7 +1148,7 @@ pub fn run(cli_args: CliArgs) {
                 .get_webview_window("main")
                 .and_then(|w| w.is_visible().ok())
                 .unwrap_or(false);
-            if !window_visible {
+            if !window_visible && !app.state::<CliArgs>().profile_settings {
                 tray::recreate_tray_icon(app);
             }
             show_main_window(app);

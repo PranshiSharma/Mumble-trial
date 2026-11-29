@@ -20,18 +20,8 @@ pub fn init() {
         let marker_path = exe_dir.join("portable");
         let data_dir = exe_dir.join("Data");
 
-        let is_portable = if is_valid_portable_marker(&marker_path) {
-            true
-        } else if marker_path.exists() && data_dir.exists() {
-            // Migration: v0.8.0 created an empty marker file. If we find an
-            // empty/invalid marker alongside an existing Data/ dir, this is a
-            // real portable install — upgrade the marker in place.
-            eprintln!("[portable] upgrading legacy empty marker to magic string");
-            let _ = std::fs::write(&marker_path, "Karen Voice Portable Mode");
-            true
-        } else {
-            false
-        };
+        // Trial builds never upgrade a foreign app's marker or adopt its Data.
+        let is_portable = is_valid_portable_marker(&marker_path);
 
         if is_portable {
             if !data_dir.exists() {
@@ -104,7 +94,7 @@ pub fn store_path(relative: &str) -> PathBuf {
 /// Extracted for testability.
 fn is_valid_portable_marker(path: &std::path::Path) -> bool {
     std::fs::read_to_string(path)
-        .map(|s| s.trim().starts_with("Karen Voice Portable Mode"))
+        .map(|s| s.trim().starts_with("Mumble Trial Portable Mode"))
         .unwrap_or(false)
 }
 
@@ -119,7 +109,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
-        write!(f, "Karen Voice Portable Mode").unwrap();
+        write!(f, "Mumble Trial Portable Mode").unwrap();
         assert!(is_valid_portable_marker(&marker));
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -146,6 +136,18 @@ mod tests {
     }
 
     #[test]
+    fn test_other_apps_markers_are_rejected() {
+        let dir = std::env::temp_dir().join("mumble_trial_foreign_markers");
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("portable");
+        for foreign in ["Karen Voice Portable Mode", "Handy Portable Mode", ""] {
+            std::fs::write(&marker, foreign).unwrap();
+            assert!(!is_valid_portable_marker(&marker));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn test_missing_file_does_not_enable_portable() {
         let path = std::path::Path::new("/nonexistent/portable");
         assert!(!is_valid_portable_marker(path));
@@ -168,7 +170,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let marker = dir.join("portable");
         let mut f = std::fs::File::create(&marker).unwrap();
-        write!(f, "  Karen Voice Portable Mode\n").unwrap();
+        write!(f, "  Mumble Trial Portable Mode\n").unwrap();
         assert!(is_valid_portable_marker(&marker));
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -149,28 +149,7 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
         return None;
     }
 
-    let selected_prompt_id = match &settings.post_process_selected_prompt_id {
-        Some(id) => id.clone(),
-        None => {
-            debug!("Post-processing skipped because no prompt is selected");
-            return None;
-        }
-    };
-
-    let prompt = match settings
-        .post_process_prompts
-        .iter()
-        .find(|prompt| prompt.id == selected_prompt_id)
-    {
-        Some(prompt) => prompt.prompt.clone(),
-        None => {
-            debug!(
-                "Post-processing skipped because prompt '{}' was not found",
-                selected_prompt_id
-            );
-            return None;
-        }
-    };
+    let prompt = crate::writing_profiles::effective_prompt(settings)?;
 
     if prompt.trim().is_empty() {
         debug!("Post-processing skipped because the selected prompt is empty");
@@ -205,7 +184,11 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
     if provider.supports_structured_output {
         debug!("Using structured outputs for provider '{}'", provider.id);
 
-        let system_prompt = build_system_prompt(&prompt);
+        let system_prompt = if settings.writing_profile.enabled {
+            prompt.clone()
+        } else {
+            build_system_prompt(&prompt)
+        };
         let user_content = transcription.to_string();
 
         // Handle Apple Intelligence separately since it uses native Swift APIs
@@ -320,7 +303,11 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
     }
 
     // Legacy mode: Replace ${output} variable in the prompt with the actual text
-    let processed_prompt = prompt.replace("${output}", transcription);
+    let processed_prompt = crate::writing_profiles::legacy_prompt(
+        &prompt,
+        transcription,
+        settings.writing_profile.enabled,
+    );
     debug!("Processed prompt length: {} chars", processed_prompt.len());
 
     match crate::llm_client::send_chat_completion(
@@ -410,12 +397,11 @@ pub(crate) async fn process_transcription_output(
         }
     };
     let mut result = finish_cleanup(transcription, cleanup, CLEANUP_TIMEOUT).await;
+    if settings.writing_profile.enabled {
+        return finish_profile_output(result, transcription, &settings.writing_profile);
+    }
     if result.post_processed_text.is_some() {
-        result.post_process_prompt = settings
-            .post_process_prompts
-            .iter()
-            .find(|prompt| Some(&prompt.id) == settings.post_process_selected_prompt_id.as_ref())
-            .map(|prompt| prompt.prompt.clone());
+        result.post_process_prompt = crate::writing_profiles::effective_prompt(&settings);
     }
     // Cleanup providers can spell digits out again. Apply the user's local
     // formatting preference last, including when cleanup falls back or times out.
@@ -424,6 +410,25 @@ pub(crate) async fn process_transcription_output(
         settings.number_formatting_enabled,
         settings.email_formatting_enabled,
     )
+}
+
+fn finish_profile_output(
+    mut result: ProcessedTranscription,
+    original: &str,
+    profile: &crate::writing_profiles::WritingProfile,
+) -> ProcessedTranscription {
+    // A profile already controls number/email style. Never run the blanket
+    // digit formatter after it or mutate the exact original on failure.
+    if result.post_processed_text.is_some()
+        && crate::writing_profiles::preserves_protected_text(original, &result.final_text)
+    {
+        result.post_process_prompt = Some(profile.prompt());
+    } else {
+        result.final_text = original.to_string();
+        result.post_processed_text = None;
+        result.post_process_prompt = None;
+    }
+    result
 }
 
 fn apply_output_formatting(
@@ -440,6 +445,9 @@ fn apply_output_formatting(
 
 impl ShortcutAction for TranscribeAction {
     fn start(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        if app.state::<crate::CliArgs>().profile_settings {
+            return; // Text-preview mode never starts a recording.
+        }
         let start_time = Instant::now();
         debug!("TranscribeAction::start called for binding: {}", binding_id);
 
@@ -947,6 +955,43 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn profiles_preserve_contextual_words_and_exact_fallback() {
+        let profile = crate::writing_profiles::WritingProfile {
+            enabled: true,
+            ..Default::default()
+        };
+        let original = "I has two books";
+        let success = super::ProcessedTranscription {
+            final_text: "I have two books.".into(),
+            post_processed_text: Some("I have two books.".into()),
+            post_process_prompt: None,
+        };
+        let result = super::finish_profile_output(success, original, &profile);
+        assert_eq!(result.final_text, "I have two books.");
+        assert!(result
+            .post_process_prompt
+            .unwrap()
+            .contains("Writing mode: Grammar only"));
+        let failure = super::ProcessedTranscription {
+            final_text: "2 books".into(),
+            post_processed_text: None,
+            post_process_prompt: None,
+        };
+        assert_eq!(
+            super::finish_profile_output(failure, original, &profile).final_text,
+            original
+        );
+        let changed = super::ProcessedTranscription {
+            final_text: "I approve".into(),
+            post_processed_text: Some("I approve".into()),
+            post_process_prompt: None,
+        };
+        let result = super::finish_profile_output(changed, "I do not approve", &profile);
+        assert_eq!(result.final_text, "I do not approve");
+        assert!(result.post_processed_text.is_none());
+    }
 
     #[test]
     fn blank_transcription_is_detected() {
