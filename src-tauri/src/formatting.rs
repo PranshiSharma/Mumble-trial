@@ -183,7 +183,7 @@ static EMAIL_SYMBOL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)\b(?:dot|period|underscore|under[ \t]+score|hyphen|dash|plus)\b").unwrap()
 });
 static EMAIL_CUE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\b(?:e-?mail(?:[ \t]+address)?(?:[ \t]+me)?[ \t]+(?:is|on|to|at)|e-?mail(?:[ \t]+address)?[ \t]*:)[ \t]+([a-z0-9]+(?:[ \t]+[a-z0-9]+){0,3})[ \t]*$").unwrap()
+    Regex::new(r"(?i)\b(?:e-?mail(?:[ \t]+address)?(?:[ \t]+me)?[ \t]+(?:is|on|to|at)|e-?mail(?:[ \t]+address)?[ \t]*:)[ \t]+([a-z0-9]+(?:[ \t]+[a-z0-9]+){0,11})[ \t]*$").unwrap()
 });
 static WRITTEN_EMAIL: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)[a-z0-9][a-z0-9._%+\-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+").unwrap()
@@ -547,6 +547,18 @@ mod tests {
     #[test]
     fn joins_split_numeric_accounts_only_after_an_explicit_email_cue() {
         for (input, expected) in [
+            (
+                "email me on Alex smith two one one at example dot com.",
+                "email me on alexsmith211@example.com.",
+            ),
+            (
+                "Open Chalk and Crayon and send an email on Alex smith two one one at example dot com and we are good to go.",
+                "Open Chalk and Crayon and send an email on alexsmith211@example.com and we are good to go.",
+            ),
+            (
+                "Email me on Alex smith zero zero two one one at example dot com.",
+                "Email me on alexsmith00211@example.com.",
+            ),
             (
                 "send an email on Alex smith211@example.com",
                 "send an email on alexsmith211@example.com",
