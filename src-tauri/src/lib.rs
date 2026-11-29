@@ -4,6 +4,7 @@ mod apple_intelligence;
 mod audio_feedback;
 pub mod audio_toolkit;
 mod autostart;
+mod brand_dictionary;
 mod catalog;
 mod chinese_script;
 pub mod cli;
@@ -27,6 +28,34 @@ mod tray;
 mod tray_i18n;
 mod utils;
 mod writing_profiles;
+
+#[cfg(test)]
+mod native_api_contract_tests {
+    #[test]
+    fn exported_api_contains_brand_commands_and_settings() {
+        let temporary = tempfile::NamedTempFile::new().unwrap();
+        super::run(super::CliArgs {
+            export_bindings: Some(temporary.path().to_path_buf()),
+            ..Default::default()
+        });
+        let generated = std::fs::read_to_string(temporary.path()).unwrap();
+        for required in [
+            "set_brand_dictionary_enabled",
+            "preview_brand_dictionary",
+            "brand_dictionary_enabled",
+        ] {
+            assert!(
+                generated.contains(required),
+                "Missing API contract: {required}"
+            );
+        }
+        // Opt-in artifact export uses this same native schema check, without
+        // launching Tauri or opening a microphone during bindings generation.
+        if let Some(output) = std::env::var_os("MUMBLE_BINDINGS_OUTPUT") {
+            std::fs::write(output, generated).unwrap();
+        }
+    }
+}
 
 pub use cli::CliArgs;
 use specta_typescript::{BigIntExportBehavior, Typescript};
@@ -702,6 +731,8 @@ pub fn run(cli_args: CliArgs) {
             writing_profiles::set_writing_profile,
             writing_profiles::preview_writing_profile,
             writing_profiles::profile_preview_mode,
+            brand_dictionary::set_brand_dictionary_enabled,
+            brand_dictionary::preview_brand_dictionary,
             shortcut::change_email_formatting_enabled_setting,
             shortcut::change_chinese_script_setting,
             shortcut::change_app_language_setting,
@@ -805,7 +836,8 @@ pub fn run(cli_args: CliArgs) {
     let headless_mode = cli_args.transcribe_file.is_some()
         || cli_args.list_devices
         || cli_args.list_models
-        || cli_args.preview_writing_profile.is_some();
+        || cli_args.preview_writing_profile.is_some()
+        || cli_args.preview_brand_dictionary.is_some();
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -927,6 +959,12 @@ pub fn run(cli_args: CliArgs) {
             // thread and exit. Deliberately skips the window, tray, overlay, audio
             // recorder (so it never opens the mic, even with always_on_microphone),
             // signal handlers, and autostart that initialize_core_logic sets up.
+            if let Some(text) = cli_args.preview_brand_dictionary.clone() {
+                match brand_dictionary::preview_brand_dictionary(app.handle().clone(), text.clone()) {
+                    Ok(output) => { println!("{}", serde_json::json!({"original":text,"output":output})); std::process::exit(0); }
+                    Err(error) => { eprintln!("{error}"); std::process::exit(1); }
+                }
+            }
             if let Some(text) = cli_args.preview_writing_profile.clone() {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {

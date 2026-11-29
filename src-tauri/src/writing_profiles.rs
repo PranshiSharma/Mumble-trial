@@ -118,10 +118,11 @@ pub async fn preview_writing_profile(
         return Err("Enable Clean Dictation and save an enabled writing profile first.".into());
     }
     let result = crate::actions::process_transcription_output(&app, &text, true).await;
+    let applied = result.post_processed_text.is_some() || result.final_text != text;
     Ok(WritingPreview {
         original: text,
         output: result.final_text,
-        applied: result.post_processed_text.is_some(),
+        applied,
     })
 }
 

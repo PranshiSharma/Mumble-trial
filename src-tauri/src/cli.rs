@@ -19,6 +19,9 @@ pub struct CliArgs {
     /// Preview saved writing-profile settings against text, without mic or paste.
     #[arg(long, value_name = "TEXT")]
     pub preview_writing_profile: Option<String>,
+    /// Apply the saved brand dictionary to text without recording or a model.
+    #[arg(long, value_name = "TEXT")]
+    pub preview_brand_dictionary: Option<String>,
 
     /// Disable the system tray icon
     #[arg(long)]

@@ -380,6 +380,39 @@ pub(crate) async fn process_transcription_output(
     post_process: bool,
 ) -> ProcessedTranscription {
     let settings = get_settings(app);
+    let prepared =
+        crate::brand_dictionary::format(transcription, settings.brand_dictionary_enabled);
+    let result = process_prepared_output(&settings, &prepared, post_process).await;
+    finish_brand_output(result, &prepared, settings.brand_dictionary_enabled)
+}
+
+fn finish_brand_output(
+    mut result: ProcessedTranscription,
+    prepared: &str,
+    enabled: bool,
+) -> ProcessedTranscription {
+    if !enabled {
+        return result;
+    }
+    let candidate = crate::brand_dictionary::format(&result.final_text, true);
+    if crate::brand_dictionary::cleanup_preserves_dictionary(prepared, &candidate) {
+        result.final_text = candidate.clone();
+        if let Some(text) = result.post_processed_text.as_mut() {
+            *text = candidate;
+        }
+    } else {
+        result.final_text = prepared.to_string();
+        result.post_processed_text = None;
+        result.post_process_prompt = None;
+    }
+    result
+}
+
+async fn process_prepared_output(
+    settings: &AppSettings,
+    transcription: &str,
+    post_process: bool,
+) -> ProcessedTranscription {
     if !post_process {
         return ProcessedTranscription {
             final_text: crate::formatting::format_transcript(
@@ -404,7 +437,7 @@ pub(crate) async fn process_transcription_output(
 
     let cleanup = async {
         if settings.post_process_enabled {
-            post_process_transcription(&settings, transcription).await
+            post_process_transcription(settings, transcription).await
         } else {
             None
         }
@@ -419,7 +452,7 @@ pub(crate) async fn process_transcription_output(
         return finish_profile_output(result, transcription, &settings.writing_profile);
     }
     if result.post_processed_text.is_some() {
-        result.post_process_prompt = crate::writing_profiles::effective_prompt(&settings);
+        result.post_process_prompt = crate::writing_profiles::effective_prompt(settings);
     }
     // Cleanup providers can spell digits out again. Apply the user's local
     // formatting preference last, including when cleanup falls back or times out.
@@ -963,6 +996,32 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brand_cleanup_guard_keeps_ordinary_words_and_resolved_brands() {
+        let wrong = super::ProcessedTranscription {
+            final_text: "Bring Blinkit and paint on Canva.".into(),
+            post_processed_text: Some("Bring Blinkit and paint on Canva.".into()),
+            post_process_prompt: Some("cleanup".into()),
+        };
+        let result = super::finish_brand_output(wrong, "Bring a blanket and paint on canvas", true);
+        assert_eq!(result.final_text, "Bring a blanket and paint on canvas");
+        assert!(result.post_processed_text.is_none());
+        let valid = super::ProcessedTranscription {
+            final_text: "Order groceries from Blinkit. Bring a blanket.".into(),
+            post_processed_text: Some("Order groceries from Blinkit. Bring a blanket.".into()),
+            post_process_prompt: None,
+        };
+        let result = super::finish_brand_output(
+            valid,
+            "Order groceries from Blinkit and bring a blanket",
+            true,
+        );
+        assert_eq!(
+            result.final_text,
+            "Order groceries from Blinkit. Bring a blanket."
+        );
+        assert!(result.post_processed_text.is_some());
+    }
     use super::{
         apply_output_formatting, complete_unless_cancelled, finish_cleanup, is_blank_transcription,
         should_use_streaming_overlay, strip_think_block,
