@@ -40,7 +40,7 @@ For text testing without microphone access, launch the built Mac executable:
 2. Under **English writing profiles**, enable the profile, choose **Grammar only** or **Work message**, and paste the [starter context](TRIAL_CONTEXT.txt) into **Your context**. Edit the product spelling and preferences for your own writing. The extra formatting reminders improved number-style adherence in this small local model.
 3. Add examples such as `Spoken: I has two books. Written: I have two books.` Context and examples are shared by the two formats in this first version, each limited to 4,000 characters.
 4. Choose **Save profile**. Preview remains unavailable while changes are unsaved.
-5. Enter a short sample (up to 2,000 characters) and choose **Preview profile**. This makes one request to the selected cleanup provider with the saved context and examples. It does not record audio, paste text or save a dictation-history entry.
+5. Enter a short sample (up to 2,000 characters) and choose **Preview profile**. Clear standalone email addresses are formatted locally. Other text makes one request to the selected cleanup provider with the saved context and examples. The preview does not record audio, paste text or save a dictation-history entry.
 
 The `--profile-settings` mode does not initialize recording, recording shortcuts, model managers or paste. Quit the trial and launch it normally for full dictation onboarding. Real microphone, shortcut, cancellation and paste acceptance remain separate checks.
 
@@ -77,18 +77,21 @@ In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and mod
 
 Profiles apply to Clean Dictation only. Ordinary transcription retains the existing local number/email toggles. A successful profile controls contextual numbers itself, so a final blanket conversion cannot change `two books` back to `2 books`.
 
-Missing configuration, provider errors, empty responses and timeouts preserve the exact original transcript. A small conservative check also rejects output that removes all explicit negation or changes an already-written email address. This is not a complete meaning or factual-value validator. Grammar, contextual numbers and spoken emails depend on the chosen model; the prompt alone does not guarantee correctness. Non-English text is instructed to remain unchanged.
+Clear standalone spoken or written email addresses use the existing local email formatter and bypass the model. This keeps `alex attherate example dot com` as exactly `alex@example.com`, without an unspoken `Email` prefix. Surrounding sentences still use normal cleanup.
+
+For model-based cleanup, missing configuration, provider errors, empty responses and timeouts preserve the exact original transcript. A small conservative check also rejects output that removes all explicit negation or changes an already-written email address. This is not a complete meaning or factual-value validator. Grammar, contextual numbers and emails within sentences depend on the chosen model; the prompt alone does not guarantee correctness. Non-English text is instructed to remain unchanged.
 
 Writing profiles have a 30-second cleanup deadline to allow local model startup. The existing custom-prompt cleanup path retains its five-second deadline.
 
-The profile replaces the legacy custom cleanup prompt while enabled. Turning it off restores the selected custom prompt. Context and examples are stored locally with trial settings and sent with preview/cleanup requests to the provider you select. No provider credentials are supplied by this repository.
+The profile replaces the legacy custom cleanup prompt while enabled. Turning it off restores the selected custom prompt. Context and examples are stored locally with trial settings and sent with model-based preview/cleanup requests to the provider you select. No provider credentials are supplied by this repository.
 
 ## Observed checks on 29 November 2026
 
-- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The native suite passed 299 tests; after the deadline adjustment, all 11 action tests passed again. Clippy completed with warnings in existing code.
+- Apple Silicon app build, code-signature verification, frontend build, lint, formatting, keyboard tests and settings tests passed. The final native suite passed 300 tests, including the standalone-email regression. After the deadline adjustment, all 11 action tests also passed. Clippy completed with warnings.
 - The packaged app opened in text-preview mode without Microphone or Accessibility prompts. Profile saving, both format selections, restart persistence, provider persistence, unsaved-preview gating, original-text fallback and blank/oversized input rejection were exercised in the real native app.
 - Ten selected Grammar only cases ran through the native cleanup command with the local `mumble-writing` preset and starter context. Five matched their specification exactly; five omitted the final period. Grammar, covered number forms, OTP leading zeros, negation and email content were correct in these samples. This is **not** a passing result for the full 75-case specification.
 - Three longer Work message samples corrected grammar, retained negation, used `Mumble` from context, formatted `25` and `₹20,000`, and converted a spoken email. One initial `hi` remained lowercase. Capitalization and sentence-ending punctuation still need improvement.
+- Additional packaged checks returned exactly `alex@example.com` for a bare spoken address, preserved `one@example.com`, and converted `I have 2 books` to `I have two books.` The standalone address was also verified through the native preview UI after fixing an unwanted `Email` prefix from the model.
 - Windows native trial builds, live microphone capture, recording shortcuts, cancellation and paste acceptance remain pending. No trial release or upstream PR has been created.
 
 ## Implementation and acceptance
