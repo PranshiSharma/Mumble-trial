@@ -374,6 +374,11 @@ async fn finish_cleanup(
     }
 }
 
+/// The enabled profile is the trial's opt-in grammar path for both shortcuts.
+fn should_process_output(settings: &AppSettings, requested: bool) -> bool {
+    requested || (settings.post_process_enabled && settings.writing_profile.enabled)
+}
+
 pub(crate) async fn process_transcription_output(
     app: &AppHandle,
     transcription: &str,
@@ -382,7 +387,12 @@ pub(crate) async fn process_transcription_output(
     let settings = get_settings(app);
     let prepared =
         crate::brand_dictionary::format(transcription, settings.brand_dictionary_enabled);
-    let result = process_prepared_output(&settings, &prepared, post_process).await;
+    let result = process_prepared_output(
+        &settings,
+        &prepared,
+        should_process_output(&settings, post_process),
+    )
+    .await;
     finish_brand_output(result, &prepared, settings.brand_dictionary_enabled)
 }
 
@@ -473,6 +483,9 @@ fn finish_profile_output(
     if result.post_processed_text.is_some()
         && crate::writing_profiles::preserves_protected_text(original, &result.final_text)
     {
+        result.final_text =
+            crate::writing_profiles::finish_sentence_punctuation(&result.final_text);
+        result.post_processed_text = Some(result.final_text.clone());
         result.post_process_prompt = Some(profile.prompt());
     } else {
         result.final_text = original.to_string();
@@ -713,7 +726,7 @@ impl ShortcutAction for TranscribeAction {
         play_feedback_sound(app, SoundType::Stop);
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
-        let post_process = self.post_process;
+        let post_process = should_process_output(&get_settings(app), self.post_process);
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -1032,6 +1045,21 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn regular_dictation_uses_the_opted_in_profile_and_can_be_disabled() {
+        let mut settings = crate::settings::get_default_settings();
+        assert!(!super::should_process_output(&settings, false));
+        assert!(super::should_process_output(&settings, true));
+        settings.post_process_enabled = true;
+        settings.writing_profile.enabled = true;
+        assert!(super::should_process_output(&settings, false));
+        settings.writing_profile.enabled = false;
+        assert!(!super::should_process_output(&settings, false));
+        settings.writing_profile.enabled = true;
+        settings.post_process_enabled = false;
+        assert!(!super::should_process_output(&settings, false));
+    }
 
     #[test]
     fn profiles_preserve_contextual_words_and_exact_fallback() {

@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use tauri::AppHandle;
 
 static TERMS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:otter[ \t]+(?:groceries|dinner)|(?:blink[ \t]+me|plinkme)[ \t]+(?:a[ \t]+)?blanket|blink[ \t]+it|blinkit|blinket|plinkit|blanket|amazon|swiggy|swaggy|somato|sumato|tomato|zomato|carva|canva|canvas|chokran|chalk|crayon)\b").unwrap()
+    Regex::new(r"(?i)\b(?:painter[ \t]+tomato|otter[ \t]+(?:groceries|dinner)|(?:blink[ \t]+me|plinkme)[ \t]+(?:a[ \t]+)?blanket|blink[ \t]+it|blinkit|blinket|plinkit|blanket|amazon|swiggy|swaggy|sriggy|somato|sumato|tomato|zomato|carva|canva|canvas|chokran|chalk|crayon)\b").unwrap()
 });
 static PROTECTED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)```.*?```|`[^`]*`|https?://\S+|www\.\S+|[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|"(?:[^"\\]|\\.)*"|“[^”]*”"#).unwrap()
@@ -17,8 +17,12 @@ static GROCERY_AFTER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^\s+grocery(?:\s+delivery)?\s+app\b").unwrap());
 
 static FOOD_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|otter)\s+(?:food|dinner|lunch|breakfast|takeaway|takeout)\s+(?:from|on|via|using|through)\s+(?:(?:zomato|somato|sumato|tomato|swiggy|swaggy)\s+(?:and|or)\s+)?$").unwrap()
+    Regex::new(r"(?i)\b(?:order(?:ed|ing)?|otter)\s+(?:food|dinner|lunch|breakfast|takeaway|takeout)\s+(?:from|on|via|using|through)\s+(?:(?:zomato|somato|sumato|tomato|swiggy|swaggy|sriggy)\s+(?:and|or)\s+)?$").unwrap()
 });
+static PAINT_COMMAND_BEFORE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(?:canva|then)\s+$").unwrap());
+static PAINT_CANVAS_AFTER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^\s+on\s+(?:the\s+|a\s+)?canvas\b").unwrap());
 static PRODUCE_AFTER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^\s+(?:soup|sauce|juice|puree|paste|farm|plants?|seeds?)\b").unwrap()
 });
@@ -72,6 +76,7 @@ pub fn owns_custom_word(word: &str) -> bool {
             | "amazon"
             | "swiggy"
             | "sumato"
+            | "sriggy"
             | "swaggy"
             | "tomato"
             | "somato"
@@ -142,7 +147,13 @@ pub fn format(text: &str, enabled: bool) -> String {
             "tomato" if FOOD_BEFORE.is_match(before) && !PRODUCE_AFTER.is_match(after) => {
                 Some("Zomato")
             }
-            "swaggy" if FOOD_BEFORE.is_match(before) => Some("Swiggy"),
+            "swaggy" | "sriggy" if FOOD_BEFORE.is_match(before) => Some("Swiggy"),
+            "painter tomato"
+                if (before.trim().is_empty() || PAINT_COMMAND_BEFORE.is_match(before))
+                    && PAINT_CANVAS_AFTER.is_match(after) =>
+            {
+                Some("paint a tomato")
+            }
             "otter groceries" if before.trim().is_empty() && DELIVERY_FROM.is_match(after) => {
                 Some("Order groceries")
             }
@@ -313,6 +324,28 @@ mod tests {
             let result = format(input, true);
             assert_eq!(result, expected, "{input}");
             assert_eq!(format(&result, true), result, "idempotence: {input}");
+            assert_eq!(format(input, false), input);
+        }
+    }
+
+    #[test]
+    fn repairs_sriggy_and_painter_only_with_delivery_or_art_context() {
+        for (input, expected) in [
+            ("Order dinner from Zomato and sriggy", "Order dinner from Zomato and Swiggy"),
+            ("Order dinner from sriggy", "Order dinner from Swiggy"),
+            ("Dinner from Zomato and sriggy", "Dinner from Zomato and sriggy"),
+            ("I met Sriggy yesterday", "I met Sriggy yesterday"),
+            ("Create an Instagram post in Canva Painter Tomato on the Canvas then resize the canvas", "Create an Instagram post in Canva paint a tomato on the Canvas then resize the canvas"),
+            ("Painter Tomato on the canvas", "paint a tomato on the canvas"),
+            ("The painter Tomato signed the canvas", "The painter Tomato signed the canvas"),
+            ("I hired a painter Tomato on the canvas is the title", "I hired a painter Tomato on the canvas is the title"),
+            ("Painter Tomato is a character", "Painter Tomato is a character"),
+            ("Use `Painter Tomato on the Canvas` literally", "Use `Painter Tomato on the Canvas` literally"),
+            ("sriggy@example.com", "sriggy@example.com"),
+        ] {
+            let output = format(input, true);
+            assert_eq!(output, expected, "{input}");
+            assert_eq!(format(&output, true), output);
             assert_eq!(format(input, false), input);
         }
     }

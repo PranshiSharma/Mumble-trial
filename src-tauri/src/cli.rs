@@ -19,6 +19,9 @@ pub struct CliArgs {
     /// Preview saved writing-profile settings against text, without mic or paste.
     #[arg(long, value_name = "TEXT")]
     pub preview_writing_profile: Option<String>,
+    /// Preview the regular dictation output path, including an enabled profile.
+    #[arg(long, value_name = "TEXT")]
+    pub preview_dictation: Option<String>,
     /// Apply the saved brand dictionary to text without recording or a model.
     #[arg(long, value_name = "TEXT")]
     pub preview_brand_dictionary: Option<String>,

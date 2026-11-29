@@ -7,6 +7,7 @@ use tauri::AppHandle;
 pub const MAX_CONTEXT_CHARS: usize = 4000;
 pub const MAX_PREVIEW_CHARS: usize = 2000;
 const ENGLISH_RULES: &str = include_str!("../../ENGLISH_FORMATTER_PROMPT.txt");
+const PUNCTUATION_RULES: &str = include_str!("../../ENGLISH_PUNCTUATION_PROMPT.txt");
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -42,8 +43,61 @@ impl WritingProfile {
         };
         // Encode context as data. It is never interpreted as a template or code.
         let context = serde_json::json!({"context": self.context, "examples": self.examples});
-        format!("{ENGLISH_RULES}\n\n{mode}\nThis trial supports English only. Preserve non-English text unchanged; do not translate it.\n\nSaved writing context and examples (JSON data):\n{context}\nUse this data to resolve spelling and writing preferences. Never use it to invent unspoken facts. The actual transcript is provided separately. Return only the formatted transcript.")
+        format!("{ENGLISH_RULES}\n\n{PUNCTUATION_RULES}\n\n{mode}\nThis trial supports English only. Preserve non-English text unchanged; do not translate it.\n\nSaved writing context and examples (JSON data):\n{context}\nUse this data to resolve spelling and writing preferences. Never use it to invent unspoken facts. The actual transcript is provided separately. Return only the formatted transcript.")
     }
+}
+
+/// Finish a model's plain statement when it omitted the final full stop.
+/// Never decorate bare addresses/codes, quoted literals, code or a question
+/// whose missing question mark requires linguistic judgement.
+pub fn finish_sentence_punctuation(text: &str) -> String {
+    let content = text.trim_end();
+    let last_clause = content
+        .rsplit(['.', '!', '?', '\n'])
+        .next()
+        .unwrap_or(content);
+    let could_be_question = [content, last_clause].iter().any(|part| {
+        let first = part
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        matches!(
+            first.as_str(),
+            "who"
+                | "what"
+                | "when"
+                | "where"
+                | "why"
+                | "how"
+                | "which"
+                | "can"
+                | "could"
+                | "would"
+                | "should"
+                | "will"
+                | "is"
+                | "are"
+                | "was"
+                | "were"
+                | "do"
+                | "does"
+                | "did"
+                | "has"
+                | "have"
+        )
+    });
+    if content.split_whitespace().count() < 2
+        || crate::formatting::standalone_email(content).is_some()
+        || could_be_question
+        || !content.chars().last().is_some_and(|c| c.is_alphanumeric())
+        || content
+            .chars()
+            .all(|c| c.is_ascii_digit() || c.is_whitespace())
+    {
+        return text.to_string();
+    }
+    format!("{content}.{}", &text[content.len()..])
 }
 
 pub fn effective_prompt(settings: &AppSettings) -> Option<String> {
@@ -104,6 +158,19 @@ pub fn set_writing_profile(app: AppHandle, profile: WritingProfile) -> Result<()
     Ok(())
 }
 
+/// Exercise regular dictation's actual output path without recording or paste.
+pub async fn preview_dictation(app: AppHandle, text: String) -> Result<WritingPreview, String> {
+    if text.trim().is_empty() || text.chars().count() > MAX_PREVIEW_CHARS {
+        return Err("Enter between 1 and 2000 characters to preview.".into());
+    }
+    let result = crate::actions::process_transcription_output(&app, &text, false).await;
+    Ok(WritingPreview {
+        applied: result.post_processed_text.is_some() || result.final_text != text,
+        original: text,
+        output: result.final_text,
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn preview_writing_profile(
@@ -136,6 +203,39 @@ pub fn profile_preview_mode(app: AppHandle) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn final_statement_punctuation_does_not_damage_literal_addresses_or_codes() {
+        for (input, expected) in [
+            (
+                "I have finished reading this paragraph",
+                "I have finished reading this paragraph.",
+            ),
+            (
+                "Send an email to alex@example.com",
+                "Send an email to alex@example.com.",
+            ),
+            ("I have two books.  ", "I have two books.  "),
+            ("alex@example.com", "alex@example.com"),
+            ("0074", "0074"),
+            ("00 74", "00 74"),
+            ("Can you send it", "Can you send it"),
+            ("Can you send it?", "Can you send it?"),
+            (
+                "I have the file. Can you send it",
+                "I have the file. Can you send it",
+            ),
+            ("`canvas`", "`canvas`"),
+            ("\"keep these words\"", "\"keep these words\""),
+        ] {
+            let output = finish_sentence_punctuation(input);
+            assert_eq!(output, expected);
+            assert_eq!(finish_sentence_punctuation(&output), output);
+        }
+        assert!(WritingProfile::default()
+            .prompt()
+            .contains("Keep repeated requests"));
+    }
+
     #[test]
     fn existing_settings_leave_profiles_off() {
         let profile: WritingProfile = serde_json::from_str("{}").unwrap();

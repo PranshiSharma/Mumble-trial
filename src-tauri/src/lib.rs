@@ -836,6 +836,7 @@ pub fn run(cli_args: CliArgs) {
     let headless_mode = cli_args.transcribe_file.is_some()
         || cli_args.list_devices
         || cli_args.list_models
+        || cli_args.preview_dictation.is_some()
         || cli_args.preview_writing_profile.is_some()
         || cli_args.preview_brand_dictionary.is_some();
 
@@ -964,6 +965,16 @@ pub fn run(cli_args: CliArgs) {
                     Ok(output) => { println!("{}", serde_json::json!({"original":text,"output":output})); std::process::exit(0); }
                     Err(error) => { eprintln!("{error}"); std::process::exit(1); }
                 }
+            }
+            if let Some(text) = cli_args.preview_dictation.clone() {
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    match writing_profiles::preview_dictation(handle, text).await {
+                        Ok(result) => { println!("{}", serde_json::to_string(&result).unwrap()); std::process::exit(0); }
+                        Err(error) => { eprintln!("{error}"); std::process::exit(1); }
+                    }
+                });
+                return Ok(());
             }
             if let Some(text) = cli_args.preview_writing_profile.clone() {
                 let handle = app.handle().clone();
