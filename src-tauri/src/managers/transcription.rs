@@ -2603,6 +2603,59 @@ mod tests {
     }
 
     #[test]
+    fn final_transcript_repairs_voice_variants_and_split_email_without_rewriting_literals() {
+        let settings = AppSettings {
+            selected_language: "en".into(),
+            brand_dictionary_enabled: true,
+            email_formatting_enabled: true,
+            filler_word_removal_enabled: false,
+            ..Default::default()
+        };
+        for (input, expected) in [
+            (
+                "Order groceries from Blinkit and blink me blanket order dinner from tomato and Swiggy buy a blanket from Amazon create an Instagram post on Canva paint on the Canvas and resize the canvas open Chalk and Crayon and email me on Alex smith211@example.com.",
+                "Order groceries from Blinkit and bring me a blanket order dinner from Zomato and Swiggy buy a blanket from Amazon create an Instagram post on Canva paint on the Canvas and resize the canvas open Chalk and Crayon and email me on alexsmith211@example.com.",
+            ),
+            (
+                "order groceries from blinket and bring me a blanket. Order dinner from tomato and Swiggy. Send an email on Alex smith211@example.com.",
+                "order groceries from Blinkit and bring me a blanket. Order dinner from Zomato and Swiggy. Send an email on alexsmith211@example.com.",
+            ),
+            (
+                "Buy a tomato and a blanket from Amazon. Paint on the canvas. Contact Alex smith211@example.com.",
+                "Buy a tomato and a blanket from Amazon. Paint on the canvas. Contact Alex smith211@example.com.",
+            ),
+        ] {
+            assert_eq!(post_process_transcription_text(
+                input.into(), &settings, false,
+                &OutputLanguageEvidence::UserSelected("en".into()), &languages(&["en", "hi"]),
+            ), expected);
+        }
+    }
+
+    #[test]
+    fn english_selection_pins_the_shared_batch_and_streaming_run_plan() {
+        let settings = AppSettings {
+            selected_language: "en".to_string(),
+            ..Default::default()
+        };
+        let supported = languages(&["en", "hi"]);
+        let plan = transcribe_cpp_run_plan(false, "en", &supported, false);
+        assert_eq!(plan.language.as_deref(), Some("en"));
+        assert!(matches!(plan.task, Task::Transcribe));
+        assert_eq!(plan.target_language, None);
+        let evidence = resolve_output_language_evidence(
+            &settings,
+            plan.language.as_deref(),
+            &supported,
+            false,
+        );
+        assert_eq!(
+            with_model_detected_language(evidence, Some("hi".into())),
+            OutputLanguageEvidence::UserSelected("en".into())
+        );
+    }
+
+    #[test]
     fn transcribe_cpp_run_plan_skips_english_translation() {
         let plan = transcribe_cpp_run_plan(true, "en", &languages(&["en", "es"]), true);
 
