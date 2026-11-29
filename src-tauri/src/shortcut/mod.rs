@@ -131,6 +131,9 @@ fn reconcile_cancel_shortcut(app: &AppHandle) {
 
 /// Register a shortcut using the appropriate implementation
 pub fn register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    if app.state::<crate::CliArgs>().profile_settings {
+        return Ok(());
+    }
     let settings = get_settings(app);
     match settings.keyboard_implementation {
         KeyboardImplementation::Tauri => tauri_impl::register_shortcut(app, binding),
@@ -1053,6 +1056,11 @@ pub fn change_auto_submit_key_setting(app: AppHandle, key: String) -> Result<(),
 pub fn change_post_process_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     if settings.post_process_enabled == enabled {
+        return Ok(());
+    }
+    if app.state::<crate::CliArgs>().profile_settings {
+        settings.post_process_enabled = enabled;
+        settings::write_settings(&app, settings);
         return Ok(());
     }
 
