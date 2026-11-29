@@ -60,7 +60,7 @@ For a local trial without API credentials, [Ollama](https://docs.ollama.com/maco
 On Mac, start the installed Ollama CLI in one terminal:
 
 ```sh
-OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_KEEP_ALIVE=60s ollama serve
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_KEEP_ALIVE=15m ollama serve
 ```
 
 In another terminal, download the local model:
@@ -72,7 +72,7 @@ ollama create mumble-writing -f TRIAL.Modelfile
 
 Run the create command from this repository. [TRIAL.Modelfile](TRIAL.Modelfile) reuses the same weights with temperature 0, seed 42 and an 8,192-token context window; it is a sampling preset, not a fine-tuned model.
 
-In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and model `mumble-writing`. The local endpoint does not require an API key. Keep the server running while previewing. This setup does not register a login service or enable cloud inference.
+In Mumble Trial choose **Custom**, base URL `http://127.0.0.1:11434/v1`, and model `mumble-writing`. The local endpoint does not require an API key. Keep the server running while previewing. The dedicated trial server keeps its cleanup model resident for 15 minutes after its last request, then releases it. This retains roughly 3.9 GB of model/context memory during the warm period; it is not a permanently running generation job. The recognizer keeps its existing independent idle policy. This setup does not register a login service or enable cloud inference.
 
 ## Behavior and limits
 
@@ -122,7 +122,7 @@ When Spoken email addresses is enabled, deterministic email formatting runs befo
 
 The enabled profile now runs on regular dictation as well as Clean Dictation. This is an intentional trial-only change. The recording shortcut stays unchanged. Turning the profile or Clean Dictation off restores regular dictation without model cleanup.
 
-The [sourced rule set](ENGLISH_GRAMMAR_PUNCTUATION.md) covers clause boundaries, full stops, direct and indirect questions, commas, lists, capitalization, agreement, verb forms and article choices. The companion [prompt](ENGLISH_PUNCTUATION_PROMPT.txt) is compiled into both profiles. These instructions do not retrain the recognizer, prove perfect grammar or recover missing words. Repeated requests are preserved unless explicitly retracted. Protected names, email addresses and ordinary-word counts are checked before accepting model output. Failures and timeouts retain the prepared transcript.
+The [sourced rule set](ENGLISH_GRAMMAR_PUNCTUATION.md) covers clause boundaries, full stops, direct and indirect questions, commas, lists, capitalization, agreement, verb forms and article choices. The compact companion [prompt](ENGLISH_PUNCTUATION_PROMPT.txt) and [formatter instructions](ENGLISH_FORMATTER_PROMPT.txt) are compiled into both profiles. The full rule documents remain the reference; duplicated explanations are omitted from the runtime prompt. These instructions do not retrain the recognizer, prove perfect grammar or recover missing words. Repeated requests are preserved unless explicitly retracted. Protected names, email addresses and ordinary-word counts are checked before accepting model output. Failures and timeouts retain the prepared transcript.
 
 The observed `sriggy` variant becomes `Swiggy` only in the dictionary's food-order context. `Painter Tomato` becomes `paint a tomato` only when it is an art instruction on a canvas at a sentence boundary, or immediately follows a Canva/then command. Descriptions of a painter, quoted wording and addresses remain protected. Unclear uses remain unchanged.
 
@@ -152,7 +152,17 @@ The profile replaces the legacy custom cleanup prompt while enabled. Turning it 
 
 ## Observed checks on 29 November 2026
 
-### Current spoken-email revision
+### Current performance revision
+
+- The dedicated local trial cleanup server now uses a 15-minute idle residency instead of 60 seconds, with the existing model, sampling preset and context size. It remained loaded with the same expiry after an observed 87-second idle interval. The recognizer's separate idle setting is unchanged.
+- The two compiled runtime prompt files omit duplicated explanations while the full English rule documents remain the reference. With the active saved profile, model instructions decreased from 11,026 to 6,857 characters, approximately 38%. User context and examples were retained.
+- The direct-model comparison covered 79 inputs: the 75 specification examples plus mixed brands/ordinary words, repeated requests, direct/indirect questions and protected email digits. The old prompt matched 62 expectations exactly; the final compact prompt matched 65. These are raw model responses, before deterministic email formatting, output validation and final punctuation; they are not native acceptance results.
+- The installed app's regular-dictation output path was then checked on 84 typed inputs, including all 79 comparison inputs and five observed-variant/local-email controls. It matched 80 expectations exactly. Basic grammar and the targeted brands, ordinary words, repeats, negation, email spellings and leading zeros passed. Three differences were valid style variations: a serial comma, a long-form date and spelled-out measurement units. The remaining arithmetic-expression case still used words, an existing model limitation. This is not a claim that every possible grammar or number-format request is correct.
+- In a back-to-back comparison on the same plugged-in Mac, the same paragraph took 21.8 seconds cold and 9.2–9.6 seconds warm with the old embedded prompt, versus 12.6 seconds cold and 6.4–7.4 seconds warm with the compact prompt. All six final outputs were identical. No compiler or static checks ran during this comparison. These are native cleanup/output-path wall times including process startup, not microphone-to-paste timings. They are a small sample, not a guaranteed speedup. Earlier exploratory runs varied and included cleanup timeouts.
+- The real native profile preview also corrected a combined grammar/observed-brand/ordinary-canvas/spoken-email sample, retaining leading zeros and negation. After the existing trial Accessibility entry was refreshed with user Touch ID, normal settings reopened and copying a History result into the native example field preserved it exactly. This was typed-preview and clipboard acceptance, not a fresh microphone take.
+- Lint, formatting, settings tests, keyboard tests, frontend/native build and code-signature checks passed. Clippy completed with warnings. The runtime text changed; the existing formatting and protected-text logic was retained. Fresh microphone/cross-app paste and Windows acceptance on this revision remain separate checks.
+
+### Spoken-email revision
 
 - All 319 native tests passed on the final source. New regressions cover a standalone split numeric account, standalone full names followed by digit words, leading zeros, custom domains, bounded `at the` variants, unchanged recipient/display-name prose, disabled local formatting and rejection of cleanup that drops or moves account digits.
 - The preceding fresh voice test passed its brand, ordinary-word and punctuation checks but failed email formatting. One take misplaced digit words into a domain; another dropped the digits. The subsequent take recognized a first name separately from a written numeric account. These are formatting regressions, separate from an occasional misrecognized first name. Personal recordings and exact addresses remain local.
