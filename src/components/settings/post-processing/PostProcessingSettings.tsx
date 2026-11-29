@@ -1,4 +1,5 @@
 import { WritingProfileSettings } from "./WritingProfileSettings";
+import { BrandDictionarySettings } from "./BrandDictionarySettings";
 import React, { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { RefreshCcw } from "lucide-react";
@@ -472,6 +473,7 @@ export const PostProcessingSettings: React.FC = () => {
           )}
         </>
       ) : null}
+      <BrandDictionarySettings />
       <WritingProfileSettings />
     </div>
   );
