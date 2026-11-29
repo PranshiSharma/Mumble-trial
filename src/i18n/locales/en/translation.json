@@ -508,7 +508,9 @@
       "retranscribe": "Re-transcribe",
       "retranscribeError": "Failed to re-transcribe. Please try again.",
       "transcribing": "Transcribing...",
-      "transcriptionFailed": "Transcription failed. You can re-transcribe using the retry icon."
+      "transcriptionFailed": "Transcription failed. You can re-transcribe using the retry icon.",
+      "showOriginal": "Show original transcript",
+      "showFormatted": "Show formatted transcript"
     },
     "debug": {
       "title": "Debug",
@@ -682,7 +684,7 @@
       "title": "English writing profiles",
       "description": "Use our shared English rules with your saved context and a writing format. English only.",
       "enable": "Use a writing profile",
-      "enableDescription": "Applies to Clean Dictation only. Profile output keeps its contextual number style; the Numbers as digits setting is bypassed.",
+      "enableDescription": "When Clean Dictation is enabled, this profile also formats regular dictation, including Fn. Profile output keeps its contextual number style; Numbers as digits is bypassed. Turn the profile off to restore regular raw dictation.",
       "mode": "Writing format",
       "grammarOnly": "Grammar only",
       "workMessage": "Work message",
@@ -720,8 +722,8 @@
       "zomato": "Zomato: \"Somato\" and \"Sumato\". The ordinary word \"tomato\" changes only in a clear order such as \"order dinner from tomato\". Ingredients, tomato soup and farms stay unchanged.",
       "canva": "Canva: \"Carva\"; \"canvas\" only with clear digital-design wording, such as \"create an Instagram post in canvas\". Painting, resizing, files and learning-platform uses stay unchanged.",
       "tools": "Chalk and Crayon: app context for the ordinary words \"chalk\" and \"crayon\". The supplied combined variant \"chokran\" becomes \"Chalk and Crayon\".",
-      "other": "Amazon and Swiggy: preserve spelling and capitalization. \"Swaggy\" changes only in a clear food-delivery order. \"Otter groceries/dinner from\" is corrected only at a sentence start before a supported delivery brand. Unlisted pronunciations are not guessed.",
-      "literal": "Quoted wording, code, URLs and addresses stay unchanged. Uncertain uses of \"blanket\" and \"canvas\" stay unchanged. Cleanup falls back if it changes protected words or invents a listed brand.",
+      "other": "Amazon and Swiggy: preserve spelling and capitalization. \"Swaggy\" and \"sriggy\" change only in a food-delivery order. Observed command errors are corrected only in their documented contexts.",
+      "literal": "Quoted wording, code, URLs and addresses stay unchanged. Ordinary blanket, canvas and tomato uses stay unchanged. \"Painter Tomato\" changes to \"paint a tomato\" only as an art instruction on a canvas, not when describing a person. Cleanup preserves repeated names and requests.",
       "input": "Try brands and ordinary words",
       "sample": "Order groceries from blanket and bring a blanket. Create an Instagram post in canvas. Paint on the canvas.",
       "notice": "This preview runs the local dictionary only. It does not record audio, use a cleanup model, paste text or save history.",
